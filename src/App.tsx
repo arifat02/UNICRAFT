@@ -387,15 +387,32 @@ function App() {
 
       {authOpen && (
         <AuthModal
-          role={authRole}
-          setRole={setAuthRole}
-          onClose={() => setAuthOpen(false)}
-          onContinue={() => {
-            setAuthOpen(false);
-            navigate(authRole === 'admin' ? 'admin' : authRole === 'creator' ? 'seller' : 'home');
-            setToast('Welcome to Unicraft demo');
-          }}
-        />
+  onClose={() => setAuthOpen(false)}
+  onAuthenticated={async (userId) => {
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .single();
+
+    if (error || !profile) {
+      throw new Error('Could not verify your account permissions.');
+    }
+
+    if (profile.role === 'admin') {
+      navigate('admin');
+    } else if (profile.role === 'artist') {
+      navigate('seller');
+    } else if (profile.role === 'customer') {
+      navigate('home');
+    } else {
+      throw new Error('Your account does not have a valid role.');
+    }
+
+    setAuthOpen(false);
+    setToast('Welcome to UniCraft!');
+  }}
+/>
       )}
 
       {newProductOpen && (

@@ -10,14 +10,12 @@ if (!supabaseUrl || !supabaseKey) {
 
 export const supabase = createClient(
   supabaseUrl,
-  supabaseKey
-);
-
-// Temporary connection test
-supabase.auth.getSession().then(({ error }) => {
-  if (error) {
-    console.error('Supabase connection error:', error.message);
-  } else {
-    console.log('Supabase connection successful!');
+  supabaseKey,
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
   }
-});
+);
