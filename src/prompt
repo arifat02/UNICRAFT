@@ -1,38 +1,142 @@
-# UniCraft – Complete Code Fix and Supabase Integration
+# UniCraft – Complete Code Fix, Supabase Integration & Development
 
-I am developing **UniCraft**, a handmade products e-commerce website using React, TypeScript, Vite, and Supabase.
+I am developing **UniCraft**, a handmade-products e-commerce website using React, TypeScript, Vite, and Supabase.
 
-I will provide my complete `src/App.tsx` code. I want you to review and fix the entire code, not just give me small patches.
+I want you to continue working on my existing project from its current state. Do not start from scratch or unnecessarily repeat work that has already been completed.
 
-## 1. Main task
+---
 
-Review my complete `App.tsx` and return the **full, corrected, ready-to-replace code**.
+## 1. Main objective
 
-Do not omit components, shorten the code, use placeholders, or write comments such as "keep the rest of your code unchanged."
+My goal is to build a properly functioning UniCraft website connected to Supabase, with:
 
-Preserve the existing website design, layout, styling, colors, images, animations, and overall user experience. Do not redesign the website unless a change is necessary for functionality.
+- Real Supabase authentication.
+- Secure role-based access.
+- Customer, artist, and admin accounts.
+- Artist application and approval workflow.
+- An admin-managed centralized online shop.
+- Real database integration.
+- A read-only artist dashboard.
+- Proper session handling and logout.
 
-## 2. Current TypeScript error
+Review the existing code and fix it carefully, step by step.
 
-My latest build shows:
+When I provide a complete file, return the **full corrected, ready-to-replace code** when a complete replacement is necessary.
 
-```text
-src/App.tsx:390:11 - error TS2322
+Do not omit components, shorten code, use placeholders, or write comments such as "keep the rest of your code unchanged."
 
-Type '{ role: "creator" | "admin" | "customer";
-setRole: Dispatch<SetStateAction<"creator" | "admin" | "customer">>;
-onClose: () => void;
-onContinue: () => void; }'
-is not assignable to type
-'IntrinsicAttributes & {
-onClose: () => void;
-onAuthenticated: (userId: string) => Promise<void>;
-}'.
+## 2. Project information
 
-Property 'role' does not exist on type ...
+- Project: UniCraft
+- Framework: React + TypeScript + Vite
+- Backend: Supabase
+- Database: Supabase PostgreSQL
+- Authentication: Supabase Auth
+- Main project folder: `D:\Projects\UNICRAFT-main\UNICRAFT`
+- GitHub repository: https://github.com/arifat02/UNICRAFT
+- Main branch: `main`
+- Development server: `http://localhost:3000`
+
+I use PowerShell on Windows.
+
+For npm commands, use:
+
+```powershell
+npm.cmd run build
+npm.cmd run dev
 ```
 
-The `AuthModal` component has already been updated to accept:
+I use `npm.cmd` because PowerShell blocks the `npm.ps1` execution policy.
+
+---
+
+## 3. Work completed so far (December 16, 2026)
+
+### A. Supabase connection
+
+My Supabase project has already been created and connected.
+
+Completed:
+
+- Installed `@supabase/supabase-js`.
+- Created `src/lib/supabase.ts`.
+- Created `.env.local`.
+- Configured the Supabase URL and publishable key.
+- Added `.env.local` to `.gitignore`.
+- Confirmed that the application can connect to Supabase.
+
+Environment variables:
+
+```env
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
+```
+
+Never ask me to expose actual keys, passwords, or service-role credentials.
+
+### B. Database setup
+
+I executed the database SQL setup in Supabase.
+
+The database contains these 29 tables:
+
+1. admin_audit_logs
+2. artist_applications
+3. artist_earnings
+4. artist_payouts
+5. artist_profiles
+6. cart_items
+7. carts
+8. contact_messages
+9. coupon_redemptions
+10. coupons
+11. customer_addresses
+12. event_registrations
+13. events
+14. inventory_movements
+15. newsletter_subscribers
+16. notifications
+17. order_items
+18. order_status_history
+19. orders
+20. payment_transactions
+21. product_categories
+22. product_images
+23. product_reviews
+24. profiles
+25. return_requests
+26. shipments
+27. shipping_methods
+28. wishlist_items
+29. products
+
+All 29 tables have Row Level Security (RLS) enabled.
+
+I also reviewed database policies and removed one duplicate insert policy from `artist_applications`.
+
+However, do not assume the entire database is fully secure or every feature is implemented. Verify policies, functions, triggers, columns, and relationships whenever necessary.
+
+### C. User account and roles
+
+My existing Supabase account already has an admin profile.
+
+Its role in `profiles` is:
+
+```text
+admin
+```
+
+The account already exists in Supabase Auth.
+
+I have not successfully set its password yet.
+
+Do not create another admin account unnecessarily.
+
+### D. Authentication code changes
+
+The `AuthModal` component was updated to use Supabase authentication.
+
+It accepts:
 
 ```tsx
 {
@@ -41,53 +145,157 @@ The `AuthModal` component has already been updated to accept:
 }
 ```
 
-However, its parent component still passes the old props:
+It uses:
 
-- `role`
-- `setRole`
-- `onContinue`
-
-Fix this mismatch properly. Also check whether the authentication handler exists and implement it correctly if necessary.
-
-## 3. UniCraft business model – important
-
-UniCraft is **one centralized online shop**, not a traditional marketplace where artists manage their own shops.
-
-- UniCraft sells its own products and collaborating artists' products.
-- Customers purchase everything directly from UniCraft.
-- UniCraft manages product listings, pricing, stock, orders, customers, and delivery.
-- Artists apply through an application form.
-- UniCraft reviews applications and decides whether to approve or reject them.
-- Approved artists receive accounts created or activated by UniCraft.
-- Artists can have a view-only dashboard.
-- Artists cannot independently add products, edit listings, change prices, update stock, or manage orders.
-- UniCraft handles artist earnings and payouts.
-
-Do not reintroduce the old feature that allows artists to create product listings themselves.
-
-## 4. Supabase integration
-
-My Supabase project is already created and connected.
-
-I have:
-
-- `src/lib/supabase.ts`
-- `.env.local`
-- Supabase JavaScript client installed.
-- Supabase connection working.
-
-My environment variables are:
-
-```env
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
+```tsx
+supabase.auth.signInWithPassword({
+  email,
+  password,
+});
 ```
 
-Do not ask me to expose my actual keys.
+The parent component was also updated to pass the correct props.
 
-### Existing database tables
+After login, the application fetches the user's role from the `profiles` table and navigates based on the role:
 
-**profiles**
+- `admin` → Admin dashboard
+- `artist` → Artist dashboard
+- `customer` → Home page
+
+The previous TypeScript error involving `AuthModal` and its old props (`role`, `setRole`, `onContinue`) has been fixed.
+
+### E. Build verification
+
+I ran:
+
+```powershell
+npm.cmd run build
+```
+
+The build completed successfully:
+
+```text
+vite v6.4.6 building for production...
+✓ 1621 modules transformed.
+✓ built in 3.68s
+```
+
+Therefore, the previous TypeScript build error is no longer an outstanding issue.
+
+### F. GitHub upload
+
+I successfully committed and pushed my changes to GitHub.
+
+Repository:
+
+https://github.com/arifat02/UNICRAFT
+
+Latest commit:
+
+```text
+ff977f8
+Fix Supabase authentication and database integration
+```
+
+The commit included:
+
+- `src/App.tsx`
+- `src/lib/supabase.ts`
+- `src/prompt`
+- `src/database`
+- `src/sql.txt`
+
+The push succeeded:
+
+```text
+2024eb3..ff977f8 main -> main
+```
+
+The working tree was clean after the push.
+
+Important: `.env.local` is ignored by Git and was not included in the commit.
+
+There are two SQL-related files, `src/database` and `src/sql.txt`, each containing 1,428 lines. Their contents should be checked for duplication later.
+
+---
+
+## 4. Current authentication issue
+
+I tried to reset the password for my existing admin account through Supabase.
+
+The recovery email was not delivered.
+
+The Supabase Auth logs showed:
+
+```text
+Email rate limit exceeded
+```
+
+This means the project's email sending limit was reached.
+
+I have not successfully received the recovery email or set my password.
+
+The recovery link also previously returned:
+
+```text
+error=access_denied
+error_code=otp_expired
+error_description=Email link is invalid or has expired
+```
+
+The next steps should be:
+
+1. Wait for the Supabase email rate limit to reset.
+2. Check Authentication → URL Configuration.
+3. Confirm the redirect URL includes:
+
+```text
+http://localhost:3000/**
+```
+
+4. Request one fresh recovery email.
+5. Use the newest link only.
+6. If necessary, configure custom SMTP through Resend to improve email delivery.
+
+Do not repeatedly send recovery emails.
+
+Do not ask me to share my password.
+
+---
+
+## 5. UniCraft business model – very important
+
+UniCraft is **one centralized online shop**, NOT a traditional multi-vendor marketplace.
+
+- UniCraft sells its own handmade products.
+- UniCraft also sells products made by collaborating artists.
+- Customers purchase everything directly from UniCraft.
+- Artists do not independently operate shops.
+- Artists apply through an application form.
+- UniCraft reviews applications and decides whether to approve or reject them.
+- UniCraft creates or activates accounts for approved artists.
+- UniCraft manages artist profiles and product listings.
+- UniCraft controls product prices, stock, inventory, orders, customers, and delivery.
+- UniCraft calculates artist earnings and manages payouts.
+
+Artists must NOT be allowed to:
+
+- Add products.
+- Edit products.
+- Change prices.
+- Update stock.
+- Manage orders.
+- Independently manage their shop.
+
+Artists should have a **view-only dashboard**.
+
+Never reintroduce self-service product listing or marketplace-style seller management.
+
+---
+
+## 6. Existing database structure
+
+### `profiles`
 
 - id
 - full_name
@@ -95,9 +303,13 @@ Do not ask me to expose my actual keys.
 - created_at
 - updated_at
 
-Roles: `customer`, `artist`, `admin`.
+Roles:
 
-**artist_applications**
+- `customer`
+- `artist`
+- `admin`
+
+### `artist_applications`
 
 - id
 - full_name
@@ -111,31 +323,65 @@ Roles: `customer`, `artist`, `admin`.
 - submitted_at
 - reviewed_at
 
-Application status: `pending`, `approved`, `rejected`.
+Application statuses:
+
+- `pending`
+- `approved`
+- `rejected`
 
 The artist application form is already connected to Supabase and successfully submits test applications.
 
 Preserve this working functionality.
 
-## 5. Authentication requirements
+Do not change existing database column names without checking the actual schema first.
 
-Use real Supabase authentication.
+---
 
-- Customer login should authenticate through Supabase.
-- Admin access must depend on the user's database role.
-- Artist access must depend on the user's database role.
+## 7. Authentication requirements – remaining work
+
+Complete authentication properly.
+
+### Session persistence
+
+- Restore the Supabase session when the website is refreshed.
+- Use `supabase.auth.getSession()`.
+- Listen for authentication changes using `supabase.auth.onAuthStateChange()`.
+- Handle loading while checking the session.
+- Avoid duplicate listeners and memory leaks.
+
+### Role verification
+
+- Fetch the authenticated user's role from `profiles`.
+- Verify the role against the database.
 - Do not let users select their own role.
-- Do not allow anyone to access the admin dashboard just by navigating to `/admin` or clicking a button.
-- Fetch and verify the authenticated user's profile after login.
-- Handle invalid login, missing profiles, and unauthorized access properly.
-- Provide a logout function.
-- Do not use demo authentication or fake role switching.
+- Do not trust a role stored only in React state or localStorage.
+- Handle missing profiles and invalid roles.
 
-If the existing database policies need changes, explain them separately instead of silently assuming they are secure.
+### Dashboard protection
 
-## 6. Admin dashboard
+- Admin dashboard: only authenticated admins.
+- Artist dashboard: only authenticated artists.
+- Customer access: authenticated customers.
 
-Connect the artist applications section to the actual Supabase table.
+Prevent unauthorized access through direct navigation or manually changing the application view.
+
+Frontend checks must be supported by proper Supabase RLS policies. Do not claim frontend navigation alone provides security.
+
+### Logout
+
+Use real Supabase logout:
+
+```tsx
+await supabase.auth.signOut();
+```
+
+Clear user-specific state and return the user to the appropriate public page.
+
+---
+
+## 8. Admin dashboard – remaining work
+
+Connect the artist applications section to the actual `artist_applications` table.
 
 Admin should be able to:
 
@@ -143,32 +389,56 @@ Admin should be able to:
 - See applicant information.
 - Open application details.
 - See application status.
-- Approve or reject applications.
-- Save application review information to Supabase.
+- Approve applications.
+- Reject applications.
+- Add review notes.
+- Save review information to Supabase.
 - Refresh the application list.
 
 Do not use fake application data.
 
-Make sure the database operations match the existing table structure and security policies.
+Important: approving an application should not automatically be treated as creating an artist Auth account unless that workflow is actually implemented.
 
-## 7. Artist dashboard
+Design a proper admin-controlled workflow for creating or inviting approved artists and assigning their `artist` role.
 
-The artist dashboard must be view-only.
+Make sure every operation respects RLS and database constraints.
+
+---
+
+## 9. Artist dashboard – remaining work
+
+The artist dashboard must be read-only.
 
 Artists should eventually be able to see:
 
 - Their public profile.
-- Their listed products.
+- Products assigned to them.
 - Product availability.
 - Sales information.
 - Earnings.
 - Payout history.
 
-Remove the old "Add a product" functionality and any ability for artists to manage listings.
+Remove:
 
-Do not display fake operational data as if it were real.
+- Add product buttons.
+- Product editing forms.
+- Price editing.
+- Stock editing.
+- Order management.
+- Fake sales statistics.
+- Fake inventory information.
 
-## 8. Preserve existing website functionality
+If a feature is not connected yet, show a clear message such as:
+
+```text
+Not available yet
+```
+
+Never present fabricated information as real business data.
+
+---
+
+## 10. Existing website functionality to preserve
 
 Keep the existing:
 
@@ -192,43 +462,99 @@ Keep the existing:
 
 Do not unnecessarily remove or redesign these features.
 
-The existing product and creator seed data can remain temporarily as frontend demo content until the database product integration is implemented.
+Existing seed product and creator data can remain temporarily as frontend demo content until real product integration is completed.
 
-## 9. Code quality and requirements
+Clearly distinguish demo content from real database data.
+
+The checkout is currently a demo. Do not claim that real orders or payments are processed until a secure backend checkout workflow is implemented.
+
+---
+
+## 11. Code quality and security
 
 - Use TypeScript correctly.
 - Fix all TypeScript errors.
+- Avoid unnecessary `any`.
 - Remove unused state, functions, and imports where appropriate.
-- Avoid `any` where proper types can be used.
 - Handle loading and error states.
 - Avoid duplicate authentication logic.
-- Do not introduce unnecessary dependencies.
-- Keep Supabase operations organized and understandable.
+- Keep Supabase operations organized.
 - Preserve existing CSS class names wherever possible.
 - Do not expose service-role keys in frontend code.
-- Respect Supabase Row Level Security.
+- Respect Supabase RLS.
+- Do not trust browser-supplied prices or order totals.
+- Do not invent database columns or policies.
+- Do not silently change the existing database schema.
 
-## 10. How I want you to work
+If SQL changes are required, provide the SQL separately and explain what it does before asking me to run it.
 
-I am a beginner, so explain things simply.
+---
+
+## 12. Preserve the existing design
+
+This is extremely important.
+
+Do not redesign UniCraft.
+
+Preserve:
+
+- Existing layout.
+- Existing colors and palette.
+- Existing typography.
+- Existing images.
+- Existing animations.
+- Existing spacing.
+- Existing responsive behavior.
+- Existing visual identity.
+- Existing CSS classes.
+
+Only change the UI when required to support functionality or correct an actual problem.
+
+---
+
+## 13. How I want you to work
+
+I am a beginner, so explain everything in simple language.
 
 Follow these rules:
 
-1. First, review the complete code I provide.
-2. Identify the problems before changing anything.
-3. Return the complete corrected `App.tsx` code.
-4. Do not skip any existing components.
-5. Tell me if another file needs modification.
-6. If SQL changes are required, give me the complete SQL separately.
-7. Work step by step rather than changing everything at once.
-8. After each step, tell me exactly what to do and which file to open.
-9. Wait for me to confirm before moving to the next major step.
-10. Do not claim that something works until I have tested it.
+1. Continue from the current project state.
+2. Do not ask me to resend files or code I have already provided in the conversation.
+3. Review existing code before changing it.
+4. Identify problems before making changes.
+5. Work step by step rather than changing everything at once.
+6. Tell me exactly which file to open and where to make changes.
+7. When a complete file replacement is necessary, provide the full code.
+8. Never omit existing components or use placeholders.
+9. If another file needs modification, explain why.
+10. If SQL changes are required, provide complete SQL separately.
+11. Wait for me to confirm before moving to the next major step.
+12. Give me commands I can copy directly into PowerShell.
+13. Do not claim a feature works until I have tested it.
+14. Do not repeat fixes that have already been completed.
+15. Keep track of what is completed and what remains.
 
-After providing the corrected code, guide me to run:
+### Current priority order
+
+Work through these tasks in order:
+
+1. Finish authentication and session persistence.
+2. Implement secure role-based dashboard access.
+3. Implement proper logout.
+4. Complete the read-only artist dashboard.
+5. Complete admin application management.
+6. Implement approved artist account creation/invitation.
+7. Connect real products and categories to Supabase.
+8. Connect customer cart and wishlist to the database.
+9. Implement real order creation and secure checkout.
+10. Connect earnings, payouts, shipping, and remaining features.
+11. Test the entire application and database security.
+12. Commit and push verified changes to GitHub.
+
+After each major step, guide me to run:
 
 ```powershell
 npm.cmd run build
 ```
 
-My goal is to have a properly functioning UniCraft website connected to Supabase, with real authentication, secure role-based access, artist applications, and an admin-managed centralized shop.
+My final goal is a fully functional, secure, Supabase-connected UniCraft centralized handmade-products shop that preserves my existing website design and business model.
