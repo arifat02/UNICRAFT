@@ -1,4 +1,12 @@
-
+import ArtistApplicationView from './components/artist/ArtistApplicationView';
+import CheckoutModal from './components/product/CheckoutModal';
+import CartDrawer from './components/product/CartDrawer';
+import ProductModal from './components/product/ProductModal';
+import ArtistDashboard from './components/artist/ArtistDashboard';
+import AdminView from './components/admin/AdminView';
+import PasswordRecoveryModal from './components/auth/PasswordRecoveryModal';
+import AuthModal from './components/auth/AuthModal';
+import { useAuth } from './hooks/useAuth';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import {
@@ -65,6 +73,16 @@ const categories = [
 const money = (amount: number) => `৳${amount.toLocaleString('en-BD')}`;
 
 function App() {
+  const {
+    user,
+    role,
+    loading: authLoading,
+    recoveryMode,
+    setRecoveryMode,
+    handleAuthenticated,
+    signOut,
+  } = useAuth();
+
   const [view, setView] = useState<View>('home');
   const [products, setProducts] = useState<Product[]>(productsSeed);
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -81,10 +99,6 @@ function App() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [authRole, setAuthRole] = useState<'customer' | 'creator' | 'admin'>('customer');
-  const [newProductOpen, setNewProductOpen] = useState(false);
-  const [creatorForm, setCreatorForm] = useState({ name: '', price: '', category: 'Home Decor', description: '' });
-
   const filteredProducts = useMemo(() => {
     let list = products.filter((p) =>
       (selectedCategory === 'All' || p.category === selectedCategory) &&
@@ -181,33 +195,6 @@ function App() {
     navigate('creator');
   };
 
-  const handleAddProduct = () => {
-    if (!creatorForm.name.trim() || !creatorForm.price || Number(creatorForm.price) <= 0) {
-      setToast('Add a product name and valid price');
-      return;
-    }
-
-    const newProduct: Product = {
-      id: Date.now(),
-      name: creatorForm.name,
-      category: creatorForm.category,
-      price: Number(creatorForm.price),
-      creator: 'Your Studio',
-      creatorId: 99,
-      rating: 0,
-      reviews: 0,
-      image: 'https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=900&q=85',
-      description: creatorForm.description || 'A handmade creation, made with care.',
-      stock: 1,
-      handmade: true,
-      badge: 'New listing',
-    };
-
-    setProducts((current) => [newProduct, ...current]);
-    setNewProductOpen(false);
-    setCreatorForm({ name: '', price: '', category: 'Home Decor', description: '' });
-    setToast('Your product listing has been created');
-  };
 
   return (
     <div className="app-shell">
@@ -253,28 +240,77 @@ function App() {
           </label>
 
           <div className="account-wrap">
-            <button
-              className="icon-button account-trigger"
-              onClick={() => setAccountOpen(!accountOpen)}
-              aria-label="Account"
-            >
-              <UserRound size={20} />
-            </button>
+         <button
+  type="button"
+  className="icon-button account-trigger"
+  onClick={() => setAccountOpen((open) => !open)}
+  aria-label="Account"
+>
+  <UserRound size={20} />
+</button>
 
-            {accountOpen && (
-              <div className="account-menu">
-                <div className="account-menu-title">Demo account views</div>
-                <button onClick={() => { navigate('seller'); setAccountOpen(false); }}>
-                  <Store size={16} /> Creator dashboard
-                </button>
-                <button onClick={() => { navigate('admin'); setAccountOpen(false); }}>
-                  <LayoutDashboard size={16} /> Admin dashboard
-                </button>
-                <button onClick={() => { setAuthRole('customer'); setAuthOpen(true); setAccountOpen(false); }}>
-                  <UserRound size={16} /> Customer sign in
-                </button>
-              </div>
-            )}
+           {accountOpen && (
+  <div className="account-menu">
+    {authLoading ? (
+      <div className="account-menu-title">Loading account...</div>
+    ) : !user ? (
+      <>
+        <div className="account-menu-title">Welcome to UniCraft</div>
+        <button
+          onClick={() => {
+            setAuthOpen(true);
+            setAccountOpen(false);
+          }}
+        >
+          <UserRound size={16} /> Sign in
+        </button>
+      </>
+    ) : (
+      <>
+        <div className="account-menu-title">
+          {user.email || 'Your account'}
+        </div>
+
+        <div className="account-menu-title">
+          Signed in as {role}
+        </div>
+
+        {role === 'artist' && (
+          <button onClick={() => {
+            navigate('seller');
+            setAccountOpen(false);
+          }}>
+            <Store size={16} /> Artist dashboard
+          </button>
+        )}
+
+        {role === 'admin' && (
+          <button onClick={() => {
+            navigate('admin');
+            setAccountOpen(false);
+          }}>
+            <LayoutDashboard size={16} /> Admin dashboard
+          </button>
+        )}
+
+        <button
+          onClick={async () => {
+            try {
+              await signOut();
+              navigate('home');
+              setAccountOpen(false);
+              setToast('You have signed out.');
+            } catch {
+              setToast('Could not sign out. Please try again.');
+            }
+          }}
+        >
+          <LogOut size={16} /> Sign out
+        </button>
+      </>
+    )}
+  </div>
+)}
           </div>
 
           <button className="bag-button" onClick={() => setCartOpen(true)} aria-label="Shopping bag">
@@ -336,17 +372,14 @@ function App() {
         {view === 'apply' && <ArtistApplicationView />}
 
         {view === 'seller' && (
-          <SellerView
-            products={products.filter((p) => p.creatorId === 99)}
-            onAdd={() => setNewProductOpen(true)}
-          />
+         <ArtistDashboard userId={user?.id ?? ''} />
         )}
 
         {view === 'admin' && (
-          <AdminView
-            products={products}
-            orders={Math.max(0, 12 + cartCount - 1)}
-          />
+         <AdminView
+  productCount={products.length}
+  orders={Math.max(0, 12 + cartCount - 1)}
+/>
         )}
       </main>
 
@@ -385,239 +418,33 @@ function App() {
         />
       )}
 
-      {authOpen && (
-        <AuthModal
-  onClose={() => setAuthOpen(false)}
-  onAuthenticated={async (userId) => {
-    const { data: profile, error } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .single();
+     {authOpen && (
+  <AuthModal
+    onClose={() => setAuthOpen(false)}
+    onAuthenticated={async (userId) => {
+      const userRole = await handleAuthenticated(userId);
 
-    if (error || !profile) {
-      throw new Error('Could not verify your account permissions.');
-    }
+      if (userRole === 'admin') {
+        navigate('admin');
+      } else if (userRole === 'artist') {
+        navigate('seller');
+      } else {
+        navigate('home');
+      }
 
-    if (profile.role === 'admin') {
-      navigate('admin');
-    } else if (profile.role === 'artist') {
-      navigate('seller');
-    } else if (profile.role === 'customer') {
-      navigate('home');
-    } else {
-      throw new Error('Your account does not have a valid role.');
-    }
+      setAuthOpen(false);
+      setAccountOpen(false);
+      setToast('Welcome to UniCraft!');
+    }}
+  />
+)}
 
-    setAuthOpen(false);
-    setToast('Welcome to UniCraft!');
-  }}
-/>
-      )}
-
-      {newProductOpen && (
-        <NewProductModal
-          form={creatorForm}
-          setForm={setCreatorForm}
-          onClose={() => setNewProductOpen(false)}
-          onSubmit={handleAddProduct}
-        />
-      )}
-
+    
       {toast && <div className="toast"><Check size={16} />{toast}</div>}
     </div>
   );
 }
 
-function ArtistApplicationView() {
-  const [form, setForm] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
-    specialty: '',
-    bio: '',
-    portfolio_url: '',
-  });
-
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [success, setSuccess] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    setLoading(true);
-    setMessage('');
-    setSuccess(false);
-
-    const application = {
-      full_name: form.full_name.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      specialty: form.specialty.trim(),
-      bio: form.bio.trim(),
-      portfolio_url: form.portfolio_url.trim() || null,
-    };
-
-    try {
-      const { error } = await supabase
-        .from('artist_applications')
-        .insert(application);
-
-      if (error) throw error;
-
-      setSuccess(true);
-      setMessage(
-        'Your application has been submitted successfully! Our team will review it and contact you.'
-      );
-
-      setForm({
-        full_name: '',
-        email: '',
-        phone: '',
-        specialty: '',
-        bio: '',
-        portfolio_url: '',
-      });
-    } catch (error) {
-      console.error('Artist application submission failed:', error);
-      setMessage(
-        'We could not submit your application. Please try again. If the problem continues, contact UniCraft.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="container page-container">
-      <div className="page-intro">
-        <div className="eyebrow">JOIN THE UNICRAFT COMMUNITY</div>
-        <h1>Your creativity deserves<br /><em>a bigger audience.</em></h1>
-        <p>
-          Are you an artist or handmade creator? Apply to collaborate with
-          UniCraft and let more people discover your work.
-        </p>
-      </div>
-
-      <div className="dashboard-panel" style={{ maxWidth: '720px', margin: '0 auto' }}>
-        <div className="panel-heading">
-          <div>
-            <h2>Artist collaboration application</h2>
-            <p>Tell us a little about yourself and your creations.</p>
-          </div>
-        </div>
-
-        {success ? (
-          <div className="order-success">
-            <span><Check size={28} /></span>
-            <h2>Thank you for applying!</h2>
-            <p>{message}</p>
-            <p>
-              Our UniCraft team will review your application. If approved,
-              we will contact you about the next steps.
-            </p>
-          </div>
-        ) : (
-          <form className="checkout-form" onSubmit={handleSubmit}>
-            <label>
-              Full name *
-              <input
-                type="text"
-                required
-                maxLength={120}
-                autoComplete="name"
-                value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                placeholder="Enter your full name"
-              />
-            </label>
-
-            <label>
-              Email address *
-              <input
-                type="email"
-                required
-                maxLength={254}
-                autoComplete="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="you@example.com"
-              />
-            </label>
-
-            <label>
-              Phone number *
-              <input
-                type="tel"
-                required
-                maxLength={30}
-                autoComplete="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="01XXXXXXXXX"
-              />
-            </label>
-
-            <label>
-              What do you create? *
-              <input
-                type="text"
-                required
-                maxLength={150}
-                value={form.specialty}
-                onChange={(e) => setForm({ ...form, specialty: e.target.value })}
-                placeholder="e.g. Jewellery, pottery, candles, painting"
-              />
-            </label>
-
-            <label>
-              Tell us about yourself and your work *
-              <textarea
-                required
-                maxLength={2000}
-                rows={5}
-                value={form.bio}
-                onChange={(e) => setForm({ ...form, bio: e.target.value })}
-                placeholder="Describe your creative journey and handmade products..."
-              />
-            </label>
-
-            <label>
-              Portfolio or social media link
-              <input
-                type="url"
-                maxLength={500}
-                value={form.portfolio_url}
-                onChange={(e) => setForm({ ...form, portfolio_url: e.target.value })}
-                placeholder="https://instagram.com/yourstudio"
-              />
-            </label>
-
-            {message && (
-              <p role="alert" style={{ color: '#b54747' }}>{message}</p>
-            )}
-
-            <button
-              type="submit"
-              className="button button-dark checkout-button"
-              disabled={loading}
-            >
-              {loading ? 'Submitting...' : 'Submit application'}
-              {!loading && <ArrowRight size={16} />}
-            </button>
-
-            <small>
-              Submitting an application does not automatically create an
-              artist account. Our team will review your application before
-              approving collaboration.
-            </small>
-          </form>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function SectionHeading({ eyebrow, title, link, onLink }: { eyebrow: string; title: string; link?: string; onLink?: () => void }) {
   return (
@@ -825,547 +652,6 @@ function EventsView() {
   );
 }
 
-function SellerView({ products, onAdd }: { products: Product[]; onAdd: () => void }) {
-  const totalValue = products.reduce((s, p) => s + p.price * p.stock, 0);
-
-  return (
-    <div className="dashboard-page">
-      <div className="container page-container">
-        <div className="dashboard-topline"><div><div className="eyebrow">CREATOR SPACE / YOUR STUDIO</div><h1>Good morning, <em>maker.</em></h1><p>Your little corner of Unicraft. Keep making good things.</p></div><button className="button button-dark" onClick={onAdd}><Plus size={16} /> Add a product</button></div>
-        <div className="demo-notice"><Sparkles size={16} /><span><b>Demo creator dashboard</b> — This is a frontend preview. Listings are stored in this session and are not published to a live marketplace.</span></div>
-        <div className="dashboard-stats">
-          <div><span className="stat-icon"><Wallet size={19} /></span><small>Estimated inventory value</small><b>{money(totalValue)}</b><em>Based on listed stock</em></div>
-          <div><span className="stat-icon"><Package size={19} /></span><small>Active products</small><b>{products.length + 3}</b><em>Including sample listings</em></div>
-          <div><span className="stat-icon"><ClipboardList size={19} /></span><small>Orders to manage</small><b>4</b><em>2 need attention</em></div>
-          <div><span className="stat-icon"><Star size={19} /></span><small>Store rating</small><b>4.9 / 5</b><em>From 28 reviews</em></div>
-        </div>
-        <div className="dashboard-grid">
-          <section className="dashboard-panel inventory-panel">
-            <div className="panel-heading"><div><h2>Your products</h2><p>Manage what shoppers can discover.</p></div><button className="small-text-button" onClick={onAdd}>+ Add new</button></div>
-            <div className="inventory-list">{[...products, ...productsSeed.slice(0, 3)].map((p) => <div className="inventory-row" key={p.id}><img src={p.image} alt="" /><div className="inventory-name"><b>{p.name}</b><small>{p.category}</small></div><span className="inventory-stock">{p.stock} in stock</span><b>{money(p.price)}</b><span className="status-live">Live</span></div>)}</div>
-            {products.length === 0 && <p className="panel-hint">Your own listings will appear here. Sample listings are shown for preview.</p>}
-          </section>
-          <section className="dashboard-panel orders-panel">
-            <div className="panel-heading"><div><h2>Recent orders</h2><p>Keep customers in the loop.</p></div><button className="small-text-button">View all</button></div>
-            { [['#UC-2048','Botanical Soy Candle','To pack'],['#UC-2042','Terracotta Breakfast Bowl','In transit'],['#UC-2039','Sunset Stoneware Vase','Completed']].map((o) => <div className="order-row" key={o[0]}><div><b>{o[0]}</b><small>{o[1]}</small></div><span className={`order-status ${o[2] === 'Completed' ? 'complete' : ''}`}>{o[2]}</span></div>)}
-          </section>
-        </div>
-        <div className="dashboard-bottom">
-          <div className="dashboard-panel tip-panel"><span className="tip-icon"><Sparkles size={20} /></span><div><b>A little tip for your shop</b><p>Products with clear photos and detailed descriptions help buyers understand the care behind your work.</p></div></div>
-          <div className="dashboard-panel commission-panel"><div><h3>Creator commission</h3><p>Unicraft's proposed marketplace commission</p></div><b>10–15%</b><small>Per completed creator sale</small></div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
-function AdminView({ products, orders }: { products: Product[]; orders: number }) {
-  const [applications, setApplications] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedApplication, setSelectedApplication] = useState<any | null>(null);
-
-  useEffect(() => {
-    fetchApplications();
-  }, []);
-
-  async function fetchApplications() {
-    setLoading(true);
-    setError('');
-
-    const { data, error } = await supabase
-      .from('artist_applications')
-      .select('*')
-      .order('submitted_at', { ascending: false });
-
-    if (error) {
-      setError(error.message);
-    } else {
-      setApplications(data || []);
-    }
-
-    setLoading(false);
-  }
-
-  const pendingCount = applications.filter(
-    (application) => application.status === 'pending'
-  ).length;
-
-  return (
-    <div className="dashboard-page">
-      <div className="container page-container">
-        <div className="dashboard-topline">
-          <div>
-            <div className="eyebrow">UNICRAFT / PLATFORM OVERVIEW</div>
-            <h1>Marketplace <em>at a glance.</em></h1>
-            <p>Manage the community, listings and customer experience.</p>
-          </div>
-          <span className="admin-mode-pill">
-            <ShieldCheck size={15} /> Admin preview
-          </span>
-        </div>
-
-        <div className="demo-notice">
-          <CircleHelp size={16} />
-          <span>
-            <b>Demo admin dashboard</b> — Marketplace metrics are illustrative.
-            Artist applications below are loaded from Supabase.
-          </span>
-        </div>
-
-        <div className="dashboard-stats">
-          <div>
-            <span className="stat-icon"><Users size={19} /></span>
-            <small>Registered creators</small>
-            <b>126</b>
-            <em>Sample data</em>
-          </div>
-          <div>
-            <span className="stat-icon"><Package size={19} /></span>
-            <small>Product listings</small>
-            <b>{products.length + 118}</b>
-            <em>Sample data</em>
-          </div>
-          <div>
-            <span className="stat-icon"><ShoppingBag size={19} /></span>
-            <small>Total orders</small>
-            <b>{orders + 204}</b>
-            <em>Sample data</em>
-          </div>
-          <div>
-            <span className="stat-icon"><Wallet size={19} /></span>
-            <small>Pending applications</small>
-            <b>{loading ? '...' : pendingCount}</b>
-            <em>From Supabase</em>
-          </div>
-        </div>
-
-        <section className="dashboard-panel" style={{ marginBottom: 24 }}>
-          <div className="panel-heading">
-            <div>
-              <h2>Artist applications</h2>
-              <p>Review people who want to collaborate with UniCraft.</p>
-            </div>
-            <button
-              className="button button-plain"
-              onClick={fetchApplications}
-              disabled={loading}
-            >
-              {loading ? 'Loading...' : 'Refresh'}
-            </button>
-          </div>
-
-          {loading && <p>Loading applications...</p>}
-
-          {error && (
-            <p style={{ color: '#b42318' }}>
-              Could not load applications: {error}
-            </p>
-          )}
-
-          {!loading && !error && applications.length === 0 && (
-            <p>No artist applications have been submitted yet.</p>
-          )}
-
-          {!loading && !error && applications.map((application) => (
-            <div
-              className="moderation-row"
-              key={application.id}
-              style={{ cursor: 'pointer' }}
-              onClick={() => setSelectedApplication(application)}
-            >
-              <div className="moderation-thumb">
-                <Users size={17} />
-              </div>
-
-              <div style={{ flex: 1 }}>
-                <b>{application.full_name}</b>
-                <small>
-                  {application.specialty || 'Specialty not provided'}
-                  {' · '}
-                  {application.email}
-                </small>
-              </div>
-
-              <span className="pending-count">
-                {application.status}
-              </span>
-
-              <ChevronRight size={17} />
-            </div>
-          ))}
-        </section>
-
-        <div className="dashboard-grid admin-grid">
-          <section className="dashboard-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Listing moderation</h2>
-                <p>Demo product moderation data.</p>
-              </div>
-              <span className="pending-count">3 pending</span>
-            </div>
-
-            {[
-              ['Hand-painted ceramic mug', 'Clay & Co.'],
-              ['Natural jute table mat', 'Noksha by Rupa'],
-              ['Pressed flower bookmark', 'Paperfolk Studio']
-            ].map((item, i) => (
-              <div className="moderation-row" key={item[0]}>
-                <div className="moderation-thumb"><ImagePlus size={17} /></div>
-                <div>
-                  <b>{item[0]}</b>
-                  <small>{item[1]} · Submitted {i + 1}h ago</small>
-                </div>
-                <div className="moderation-actions">
-                  <button
-                    aria-label="Approve"
-                    onClick={(e) => {
-                      e.currentTarget.closest('.moderation-row')?.classList.add('approved-row');
-                      e.currentTarget.textContent = 'Approved';
-                    }}
-                  >
-                    <Check size={14} />
-                  </button>
-                  <button
-                    aria-label="Reject"
-                    onClick={(e) => {
-                      e.currentTarget.closest('.moderation-row')?.classList.add('rejected-row');
-                      e.currentTarget.textContent = 'Hidden';
-                    }}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </section>
-
-          <section className="dashboard-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Platform checklist</h2>
-                <p>Operational areas to keep an eye on.</p>
-              </div>
-            </div>
-
-            {[
-              ['Artist applications', `${pendingCount} pending applications`],
-              ['Customer support', '5 open conversations'],
-              ['Delivery monitoring', '8 orders in transit'],
-              ['Offline events', 'Next pop-up: to be planned']
-            ].map((item) => (
-              <div className="checklist-row" key={item[0]}>
-                <span className="checklist-check"><Check size={13} /></span>
-                <div>
-                  <b>{item[0]}</b>
-                  <small>{item[1]}</small>
-                </div>
-                <ChevronRight size={16} />
-              </div>
-            ))}
-          </section>
-        </div>
-      </div>
-
-      {selectedApplication && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setSelectedApplication(null)}
-        >
-          <div
-            className="modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="panel-heading">
-              <div>
-                <div className="eyebrow">ARTIST APPLICATION</div>
-                <h2>{selectedApplication.full_name}</h2>
-              </div>
-              <button
-                className="icon-button"
-                onClick={() => setSelectedApplication(null)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <p><b>Email:</b> {selectedApplication.email}</p>
-            <p><b>Phone:</b> {selectedApplication.phone}</p>
-            <p><b>Specialty:</b> {selectedApplication.specialty || 'Not provided'}</p>
-            <p><b>About the artist:</b> {selectedApplication.bio || 'Not provided'}</p>
-            <p>
-              <b>Portfolio:</b>{' '}
-              {selectedApplication.portfolio_url ? (
-                <a href={selectedApplication.portfolio_url} target="_blank" rel="noreferrer">
-                  View portfolio <ArrowUpRight size={14} />
-                </a>
-              ) : 'Not provided'}
-            </p>
-            <p><b>Status:</b> {selectedApplication.status}</p>
-            <p>
-              <b>Submitted:</b>{' '}
-              {new Date(selectedApplication.submitted_at).toLocaleString()}
-            </p>
-
-            <button
-              className="button button-dark"
-              onClick={() => setSelectedApplication(null)}
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ProductModal({ product, creator, onClose, onAdd, onCreator }: { product: Product; creator?: Creator; onClose: () => void; onAdd: () => void; onCreator: (id: number) => void }) {
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="product-modal modal-card">
-        <button className="modal-close" onClick={onClose}><X size={19} /></button>
-        <div className="product-modal-image"><img src={product.image} alt={product.name} /></div>
-        <div className="product-modal-content">
-          <div className="eyebrow">{product.category} · Handmade with care</div>
-          <h2>{product.name}</h2>
-          <div className="modal-rating"><Star size={14} fill="currentColor" /> {product.rating ? product.rating.toFixed(1) : 'New'} <span>({product.reviews} reviews)</span></div>
-          <div className="modal-price">{money(product.price)}</div>
-          <p>{product.description}</p>
-          <div className="modal-maker">
-            <img src={creator?.image || 'https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=100&q=80'} alt="" />
-            <div><small>MADE BY</small><b>{product.creator}</b></div>
-            {creator && <button onClick={() => { onClose(); onCreator(creator.id); }}>Visit shop <ArrowUpRight size={14} /></button>}
-          </div>
-          <div className="availability"><span className="availability-dot" /> {product.stock > 0 ? `${product.stock} available` : 'Made to order'} <span>·</span> Ships from Bangladesh</div>
-          <button className="button button-dark modal-add-button" onClick={onAdd}>Add to bag <ShoppingBag size={17} /></button>
-          <div className="modal-footnote"><ShieldCheck size={14} /> Thoughtful purchase. Directly supports an independent maker.</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CartDrawer({ lines, subtotal, onClose, onQuantity, onCheckout }: { lines: { productId: number; quantity: number; product?: Product }[]; subtotal: number; onClose: () => void; onQuantity: (id: number, delta: number) => void; onCheckout: () => void }) {
-  return (
-    <div className="drawer-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside className="cart-drawer">
-        <div className="drawer-heading"><div><div className="eyebrow">YOUR UNICRAFT BAG</div><h2>A few good things.</h2></div><button className="icon-button" onClick={onClose}><X /></button></div>
-        {lines.length ? (
-          <>
-            <div className="cart-items">
-              {lines.map(({ productId, quantity, product }) => product && (
-                <div className="cart-line" key={productId}>
-                  <img src={product.image} alt={product.name} />
-                  <div className="cart-line-info"><b>{product.name}</b><small>by {product.creator}</small><strong>{money(product.price)}</strong><div className="quantity-control"><button onClick={() => onQuantity(productId, -1)}><Minus size={12} /></button><span>{quantity}</span><button onClick={() => onQuantity(productId, 1)}><Plus size={12} /></button></div></div>
-                  <button className="remove-line" onClick={() => onQuantity(productId, -quantity)} aria-label="Remove item"><Trash2 size={15} /></button>
-                </div>
-              ))}
-            </div>
-            <div className="drawer-bottom">
-              <div className="shipping-note"><Truck size={16} /><span>Delivery options are confirmed at checkout.</span></div>
-              <div className="subtotal-line"><span>Subtotal</span><b>{money(subtotal)}</b></div>
-              <small className="tax-note">Shipping and any applicable charges are calculated at checkout.</small>
-              <button className="button button-dark checkout-button" onClick={onCheckout}>Continue to checkout <ArrowRight size={17} /></button>
-              <button className="continue-shopping" onClick={onClose}>Continue exploring</button>
-            </div>
-          </>
-        ) : (
-          <div className="empty-cart"><div className="empty-cart-icon"><ShoppingBag size={26} /></div><h3>Your bag is taking a little break.</h3><p>Find something made with heart and give it a new home.</p><button className="button button-dark" onClick={onClose}>Explore the collection <ArrowRight size={16} /></button></div>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-function CheckoutModal({ subtotal, orderPlaced, onClose, onPlace }: { subtotal: number; orderPlaced: boolean; onClose: () => void; onPlace: () => void }) {
-  const [payment, setPayment] = useState('cod');
-
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="checkout-modal modal-card">
-        <button className="modal-close" onClick={onClose}><X size={19} /></button>
-        {orderPlaced ? (
-          <div className="order-success">
-            <span><Check size={28} /></span>
-            <div className="eyebrow">ORDER RECEIVED</div>
-            <h2>Thank you for shopping thoughtfully.</h2>
-            <p>Your demo order has been placed. In a live Unicraft store, you would receive an order confirmation and tracking updates here.</p>
-            <button className="button button-dark" onClick={onClose}>Continue exploring <ArrowRight size={16} /></button>
-          </div>
-        ) : (
-          <>
-            <div className="eyebrow">ONE LAST LITTLE THING</div>
-            <h2>Checkout</h2>
-            <p className="checkout-subtitle">A few details to get your handmade finds home.</p>
-            <div className="checkout-form">
-              <label>Full name<input placeholder="Your name" /></label>
-              <label>Phone number<input placeholder="01XXXXXXXXX" /></label>
-              <label>Delivery address<textarea placeholder="House, road, area, city" rows={3} /></label>
-              <div className="payment-title">Choose a payment method</div>
-              <label className={`payment-option ${payment === 'cod' ? 'checked' : ''}`}><input type="radio" name="payment" value="cod" checked={payment === 'cod'} onChange={() => setPayment('cod')} /><span><Wallet size={17} /> Cash on delivery</span><Check size={16} /></label>
-              <label className={`payment-option ${payment === 'bkash' ? 'checked' : ''}`}><input type="radio" name="payment" value="bkash" checked={payment === 'bkash'} onChange={() => setPayment('bkash')} /><span><CreditCard size={17} /> bKash <small>Demo option</small></span><Check size={16} /></label>
-              <label className={`payment-option ${payment === 'nagad' ? 'checked' : ''}`}><input type="radio" name="payment" value="nagad" checked={payment === 'nagad'} onChange={() => setPayment('nagad')} /><span><CreditCard size={17} /> Nagad <small>Demo option</small></span><Check size={16} /></label>
-              <div className="checkout-total"><span>Order subtotal</span><b>{money(subtotal)}</b></div>
-              <div className="checkout-demo-note">Demo checkout only. No payment will be collected.</div>
-              <button className="button button-dark checkout-button" onClick={onPlace}>Place demo order <ArrowRight size={16} /></button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-
-function AuthModal({
-  onClose,
-  onAuthenticated,
-}: {
-  onClose: () => void;
-  onAuthenticated: (userId: string) => Promise<void>;
-}) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-
-  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
-    setErrorMessage('');
-
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-
-      if (error) throw error;
-
-      if (!data.user) {
-        throw new Error('User account could not be verified.');
-      }
-
-      await onAuthenticated(data.user.id);
-    } catch (error) {
-      console.error('Login failed:', error);
-
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to sign in. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading) onClose();
-      }}
-    >
-      <div className="auth-modal modal-card">
-        <button
-          className="modal-close"
-          onClick={onClose}
-          disabled={loading}
-          aria-label="Close login"
-        >
-          <X size={19} />
-        </button>
-
-        <div className="brand auth-brand">
-          <span className="brand-mark">
-            <Flower2 size={23} />
-          </span>
-          <span className="brand-name">
-            uni<span>craft</span>
-            <small>HANDMADE MARKETPLACE</small>
-          </span>
-        </div>
-
-        <h2>Welcome back.</h2>
-        <p>Sign in to your UniCraft account.</p>
-
-        <form className="checkout-form" onSubmit={handleLogin}>
-          <label>
-            Email address
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
-          </label>
-
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-            />
-          </label>
-
-          {errorMessage && (
-            <p role="alert" style={{ color: '#b54747' }}>
-              {errorMessage}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="button button-dark auth-continue"
-            disabled={loading}
-          >
-            {loading ? 'Signing in...' : 'Sign in'}
-            {!loading && <ArrowRight size={16} />}
-          </button>
-        </form>
-
-        <small className="auth-legal">
-          Your account permissions are determined by UniCraft, not by a
-          role you select.
-        </small>
-      </div>
-    </div>
-  );
-}
-
-function NewProductModal({ form, setForm, onClose, onSubmit }: { form: { name: string; price: string; category: string; description: string }; setForm: (v: { name: string; price: string; category: string; description: string }) => void; onClose: () => void; onSubmit: () => void }) {
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="new-product-modal modal-card">
-        <button className="modal-close" onClick={onClose}><X size={19} /></button>
-        <div className="eyebrow">ADD TO YOUR STUDIO</div>
-        <h2>List a new creation.</h2>
-        <p className="checkout-subtitle">Tell shoppers a little about the piece you've made.</p>
-        <div className="checkout-form">
-          <label>Product name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Handwoven cotton basket" /></label>
-          <div className="form-two-col">
-            <label>Price (BDT)<input type="number" min="1" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="1200" /></label>
-            <label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Home Decor', 'Candles', 'Pottery', 'Textiles', 'Accessories', 'Stationery', 'Wall Art'].map((c) => <option key={c}>{c}</option>)}</select></label>
-          </div>
-          <label>Description<textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What makes this piece special?" /></label>
-          <div className="image-placeholder"><ImagePlus size={20} /><span>Product image upload will be connected in the backend phase.</span></div>
-          <button className="button button-dark checkout-button" onClick={onSubmit}>Create demo listing <ArrowRight size={16} /></button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function Newsletter() {
   const [email, setEmail] = useState('');
