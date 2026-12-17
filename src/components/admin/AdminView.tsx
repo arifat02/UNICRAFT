@@ -1,13 +1,13 @@
-
+import MakerManagement from './MakerManagement';
+import OrderManagement from './OrderManagement';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import ProductManagement from './ProductManagement';
 import {
   ArrowUpRight,
-  BadgeCheck,
   Check,
   ChevronRight,
   CircleHelp,
-  ImagePlus,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -16,13 +16,10 @@ import {
   X,
 } from 'lucide-react';
 
-type AdminViewProps = {
-  productCount: number;
-  orders: number;
-};
 
 type ArtistApplication = {
   id: string;
+  user_id: string | null;
   full_name: string;
   email: string;
   phone: string | null;
@@ -31,38 +28,182 @@ type ArtistApplication = {
   portfolio_url: string | null;
   status: string;
   submitted_at: string;
+  reviewed_at?: string | null;
 };
 
-export default function AdminView({
-  productCount,
-  orders,
-}: AdminViewProps) {
+type DashboardStats = {
+  artists: number;
+  products: number;
+  orders: number;
+  pendingApplications: number;
+};
+
+export default function AdminView() {
   const [applications, setApplications] = useState<ArtistApplication[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [statsError, setStatsError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+
+ const [stats, setStats] = useState<DashboardStats>({
+  artists: 0,
+  products: 0,
+  orders: 0,
+  pendingApplications: 0,
+});
+
   const [selectedApplication, setSelectedApplication] =
     useState<ArtistApplication | null>(null);
 
   useEffect(() => {
-    fetchApplications();
+    void refreshDashboard();
   }, []);
 
   async function fetchApplications() {
     setLoading(true);
     setError('');
 
-    const { data, error } = await supabase
-      .from('artist_applications')
-      .select('*')
-      .order('submitted_at', { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from('artist_applications')
+        .select('*')
+        .order('submitted_at', { ascending: false });
 
-    if (error) {
-      setError(error.message);
-    } else {
+      if (error) throw error;
+
       setApplications((data || []) as ArtistApplication[]);
+    } catch (error: unknown) {
+      console.error('Could not load applications:', error);
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Could not load artist applications.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function fetchDashboardStats() {
+    setStatsLoading(true);
+    setStatsError('');
+
+    try {
+      const [
+        artistsResult,
+        productsResult,
+        ordersResult,
+        pendingResult,
+      ] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('role', 'artist'),
+
+        supabase
+          .from('products')
+          .select('id', { count: 'exact', head: true }),
+
+        supabase
+          .from('orders')
+          .select('id', { count: 'exact', head: true }),
+
+        supabase
+          .from('artist_applications')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+      ]);
+
+      const results = [
+        artistsResult,
+        productsResult,
+        ordersResult,
+        pendingResult,
+      ];
+
+      const failedResult = results.find((result) => result.error);
+
+      if (failedResult?.error) {
+        throw failedResult.error;
+      }
+
+      setStats({
+        artists: artistsResult.count ?? 0,
+        products: productsResult.count ?? 0,
+        orders: ordersResult.count ?? 0,
+        pendingApplications: pendingResult.count ?? 0,
+      });
+    } catch (error: unknown) {
+      console.error('Could not load dashboard statistics:', error);
+
+      setStatsError(
+        error instanceof Error
+          ? error.message
+          : 'Could not load dashboard statistics.'
+      );
+    } finally {
+      setStatsLoading(false);
+    }
+  }
+
+  async function refreshDashboard() {
+    await Promise.all([
+      fetchApplications(),
+      fetchDashboardStats(),
+    ]);
+  }
+
+  async function handleReview(action: 'approve' | 'reject') {
+    if (!selectedApplication) return;
+
+    const application = selectedApplication;
+
+    if (action === 'approve' && !application.user_id) {
+      setActionError(
+        'This application is not linked to a customer account and cannot be approved automatically.'
+      );
+      return;
     }
 
-    setLoading(false);
+    const actionLabel = action === 'approve' ? 'approve' : 'reject';
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${actionLabel} ${application.full_name}'s application?`
+    );
+
+    if (!confirmed) return;
+
+    setActionLoading(true);
+    setActionError('');
+
+    try {
+      const functionName =
+        action === 'approve'
+          ? 'approve_artist_application'
+          : 'reject_artist_application';
+
+      const { error } = await supabase.rpc(functionName, {
+        p_application_id: application.id,
+      });
+
+      if (error) throw error;
+
+      setSelectedApplication(null);
+
+      await refreshDashboard();
+    } catch (error: unknown) {
+      console.error('Application review failed:', error);
+
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong while reviewing this application.'
+      );
+    } finally {
+      setActionLoading(false);
+    }
   }
 
   const pendingCount = applications.filter(
@@ -87,8 +228,8 @@ export default function AdminView({
         <div className="demo-notice">
           <CircleHelp size={16} />
           <span>
-            <b>Demo admin dashboard</b> — Marketplace metrics are illustrative.
-            Artist applications below are loaded from Supabase.
+            <b>Live admin dashboard</b> — Statistics and artist applications
+            are loaded from Supabase.
           </span>
         </div>
 
@@ -96,31 +237,37 @@ export default function AdminView({
           <div>
             <span className="stat-icon"><Users size={19} /></span>
             <small>Registered creators</small>
-            <b>126</b>
-            <em>Sample data</em>
+            <b>{statsLoading ? '...' : stats.artists}</b>
+            <em>From Supabase</em>
           </div>
 
           <div>
             <span className="stat-icon"><Package size={19} /></span>
             <small>Product listings</small>
-            <b>{productCount + 118}</b>
-            <em>Sample data</em>
+            <b>{statsLoading ? '...' : stats.products}</b>
+            <em>From Supabase</em>
           </div>
 
           <div>
             <span className="stat-icon"><ShoppingBag size={19} /></span>
             <small>Total orders</small>
-            <b>{orders + 204}</b>
-            <em>Sample data</em>
+            <b>{statsLoading ? '...' : stats.orders}</b>
+            <em>From Supabase</em>
           </div>
 
           <div>
             <span className="stat-icon"><Wallet size={19} /></span>
             <small>Pending applications</small>
-            <b>{loading ? '...' : pendingCount}</b>
+            <b>{statsLoading ? '...' : stats.pendingApplications}</b>
             <em>From Supabase</em>
           </div>
         </div>
+
+        {statsError && (
+          <p role="alert" style={{ color: '#b42318' }}>
+            Could not load dashboard statistics: {statsError}
+          </p>
+        )}
 
         <section className="dashboard-panel" style={{ marginBottom: 24 }}>
           <div className="panel-heading">
@@ -131,10 +278,10 @@ export default function AdminView({
 
             <button
               className="button button-plain"
-              onClick={fetchApplications}
-              disabled={loading}
+              onClick={refreshDashboard}
+              disabled={loading || statsLoading}
             >
-              {loading ? 'Loading...' : 'Refresh'}
+              {loading || statsLoading ? 'Loading...' : 'Refresh'}
             </button>
           </div>
 
@@ -155,7 +302,10 @@ export default function AdminView({
               className="moderation-row"
               key={application.id}
               style={{ cursor: 'pointer' }}
-              onClick={() => setSelectedApplication(application)}
+              onClick={() => {
+                setSelectedApplication(application);
+                setActionError('');
+              }}
             >
               <div className="moderation-thumb">
                 <Users size={17} />
@@ -179,36 +329,13 @@ export default function AdminView({
           ))}
         </section>
 
+    {/* Maker management */}
+<MakerManagement />
+
+{/* Centralized product management */}
+<ProductManagement />
+<OrderManagement />
         <div className="dashboard-grid admin-grid">
-          <section className="dashboard-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Listing moderation</h2>
-                <p>Demo product moderation data.</p>
-              </div>
-              <span className="pending-count">Demo only</span>
-            </div>
-
-            {[
-              ['Hand-painted ceramic mug', 'Clay & Co.'],
-              ['Natural jute table mat', 'Noksha by Rupa'],
-              ['Pressed flower bookmark', 'Paperfolk Studio'],
-            ].map((item, index) => (
-              <div className="moderation-row" key={item[0]}>
-                <div className="moderation-thumb">
-                  <ImagePlus size={17} />
-                </div>
-
-                <div style={{ flex: 1 }}>
-                  <b>{item[0]}</b>
-                  <small>{item[1]} · Demo listing</small>
-                </div>
-
-                <span className="pending-count">Sample</span>
-              </div>
-            ))}
-          </section>
-
           <section className="dashboard-panel">
             <div className="panel-heading">
               <div>
@@ -219,9 +346,9 @@ export default function AdminView({
 
             {[
               ['Artist applications', `${pendingCount} pending applications`],
-              ['Customer support', '5 open conversations'],
-              ['Delivery monitoring', '8 orders in transit'],
-              ['Offline events', 'Next pop-up: to be planned'],
+              ['Customer support', 'Support management coming next'],
+              ['Delivery monitoring', 'Order management coming next'],
+              ['Offline events', 'Event management coming next'],
             ].map((item) => (
               <div className="checklist-row" key={item[0]}>
                 <span className="checklist-check">
@@ -243,7 +370,12 @@ export default function AdminView({
       {selectedApplication && (
         <div
           className="modal-backdrop"
-          onClick={() => setSelectedApplication(null)}
+          onClick={() => {
+            if (!actionLoading) {
+              setSelectedApplication(null);
+              setActionError('');
+            }
+          }}
         >
           <div
             className="modal"
@@ -257,7 +389,11 @@ export default function AdminView({
 
               <button
                 className="icon-button"
-                onClick={() => setSelectedApplication(null)}
+                onClick={() => {
+                  setSelectedApplication(null);
+                  setActionError('');
+                }}
+                disabled={actionLoading}
                 aria-label="Close"
               >
                 <X size={20} />
@@ -265,15 +401,22 @@ export default function AdminView({
             </div>
 
             <p><b>Email:</b> {selectedApplication.email}</p>
-            <p><b>Phone:</b> {selectedApplication.phone || 'Not provided'}</p>
+
+            <p>
+              <b>Phone:</b>{' '}
+              {selectedApplication.phone || 'Not provided'}
+            </p>
+
             <p>
               <b>Specialty:</b>{' '}
               {selectedApplication.specialty || 'Not provided'}
             </p>
+
             <p>
               <b>About the artist:</b>{' '}
               {selectedApplication.bio || 'Not provided'}
             </p>
+
             <p>
               <b>Portfolio:</b>{' '}
               {selectedApplication.portfolio_url ? (
@@ -286,15 +429,60 @@ export default function AdminView({
                 </a>
               ) : 'Not provided'}
             </p>
+
             <p><b>Status:</b> {selectedApplication.status}</p>
+
             <p>
               <b>Submitted:</b>{' '}
               {new Date(selectedApplication.submitted_at).toLocaleString()}
             </p>
 
+            {actionError && (
+              <p
+                role="alert"
+                style={{
+                  color: '#b42318',
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {actionError}
+              </p>
+            )}
+
+            {selectedApplication.status === 'pending' ? (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  marginTop: 20,
+                }}
+              >
+                <button
+                  className="button button-dark"
+                  onClick={() => handleReview('approve')}
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? 'Processing...' : 'Approve application'}
+                </button>
+
+                <button
+                  className="button button-plain"
+                  onClick={() => handleReview('reject')}
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? 'Processing...' : 'Reject'}
+                </button>
+              </div>
+            ) : (
+              <p>This application has already been reviewed.</p>
+            )}
+
             <button
-              className="button button-dark"
+              className="button button-plain"
+              style={{ marginTop: 12 }}
               onClick={() => setSelectedApplication(null)}
+              disabled={actionLoading}
             >
               Close
             </button>

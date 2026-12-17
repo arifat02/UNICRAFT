@@ -69,6 +69,13 @@ export function useAuth() {
 
       setUser(session?.user ?? null);
 
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setRole(null);
+        setLoading(false);
+        return;
+      }
+
       if (!session) {
         setRole(null);
         setLoading(false);
@@ -76,14 +83,9 @@ export function useAuth() {
         return;
       }
 
-      if (event === 'PASSWORD_RECOVERY') {
-        setRecoveryMode(true);
-      }
-
       setRole(null);
       setLoading(true);
 
-      // Run the database request outside the auth callback.
       queueMicrotask(() => {
         if (mounted && currentRequest === requestId.current) {
           void loadRole(session.user.id, currentRequest);
@@ -120,7 +122,9 @@ export function useAuth() {
     if (hashParams.get('type') === 'recovery') {
       void supabase.auth.getSession().then(({ data, error }) => {
         if (mounted && !error && data.session) {
+          setUser(data.session.user);
           setRecoveryMode(true);
+          setLoading(false);
         }
       });
     }

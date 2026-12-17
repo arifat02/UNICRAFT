@@ -8,12 +8,12 @@ import {
 } from 'lucide-react';
 
 type Product = {
-  id: number;
+  id: number | string;
   name: string;
   category: string;
   price: number;
   creator: string;
-  creatorId: number;
+  creatorId: number | string;
   rating: number;
   reviews: number;
   image: string;
@@ -24,7 +24,7 @@ type Product = {
 };
 
 type Creator = {
-  id: number;
+  id: number | string;
   name: string;
   location: string;
   specialty: string;
@@ -40,7 +40,7 @@ type ProductModalProps = {
   creator?: Creator;
   onClose: () => void;
   onAdd: () => void;
-  onCreator: (id: number) => void;
+  onCreator: (id: number | string) => void;
 };
 
 const money = (amount: number) =>
@@ -124,8 +124,10 @@ export default function ProductModal({
           <button
             className="button button-dark modal-add-button"
             onClick={onAdd}
+            disabled={product.stock <= 0}
           >
-            Add to bag <ShoppingBag size={17} />
+            {product.stock > 0 ? 'Add to bag' : 'Out of stock'}
+            <ShoppingBag size={17} />
           </button>
 
           <div className="modal-footnote">

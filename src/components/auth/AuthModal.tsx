@@ -16,6 +16,8 @@ export default function AuthModal({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [forgotPassword, setForgotPassword] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -42,6 +44,37 @@ export default function AuthModal({
         error instanceof Error
           ? error.message
           : 'Unable to sign in. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordRecovery = async (
+    e: FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMessage('');
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: window.location.origin,
+        }
+      );
+
+      if (error) throw error;
+
+      setResetSent(true);
+    } catch (error) {
+      console.error('Password recovery request failed:', error);
+
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to send the recovery email. Please try again.'
       );
     } finally {
       setLoading(false);
@@ -75,54 +108,145 @@ export default function AuthModal({
           </span>
         </div>
 
-        <h2>Welcome back.</h2>
-        <p>Sign in to your UniCraft account.</p>
+        {forgotPassword ? (
+          resetSent ? (
+            <>
+              <h2>Check your email.</h2>
+              <p>
+                If an account exists for {email.trim()}, a password
+                recovery link has been sent. Check your inbox and spam
+                folder.
+              </p>
 
-        <form className="checkout-form" onSubmit={handleLogin}>
-          <label>
-            Email address
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
-          </label>
+              <button
+                className="button button-dark auth-continue"
+                onClick={() => {
+                  setForgotPassword(false);
+                  setResetSent(false);
+                  setErrorMessage('');
+                }}
+              >
+                Back to sign in <ArrowRight size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <h2>Reset your password.</h2>
+              <p>
+                Enter your account email address and we'll send you
+                a password recovery link.
+              </p>
 
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-            />
-          </label>
+              <form
+                className="checkout-form"
+                onSubmit={handlePasswordRecovery}
+              >
+                <label>
+                  Email address
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
+                </label>
 
-          {errorMessage && (
-            <p role="alert" style={{ color: '#b54747' }}>
-              {errorMessage}
-            </p>
-          )}
+                {errorMessage && (
+                  <p role="alert" style={{ color: '#b54747' }}>
+                    {errorMessage}
+                  </p>
+                )}
 
-          <button
-            type="submit"
-            className="button button-dark auth-continue"
-            disabled={loading}
-          >
-            {loading ? 'Signing in...' : 'Sign in'}
-            {!loading && <ArrowRight size={16} />}
-          </button>
-        </form>
+                <button
+                  type="submit"
+                  className="button button-dark auth-continue"
+                  disabled={loading}
+                >
+                  {loading ? 'Sending email...' : 'Send recovery link'}
+                  {!loading && <ArrowRight size={16} />}
+                </button>
+              </form>
 
-        <small className="auth-legal">
-          Your account permissions are determined by UniCraft, not by a
-          role you select.
-        </small>
+              <button
+                type="button"
+                className="button button-plain"
+                style={{ marginTop: 12 }}
+                onClick={() => {
+                  setForgotPassword(false);
+                  setErrorMessage('');
+                }}
+                disabled={loading}
+              >
+                Back to sign in
+              </button>
+            </>
+          )
+        ) : (
+          <>
+            <h2>Welcome back.</h2>
+            <p>Sign in to your UniCraft account.</p>
+
+            <form className="checkout-form" onSubmit={handleLogin}>
+              <label>
+                Email address
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </label>
+
+              <label>
+                Password
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                />
+              </label>
+
+              <button
+                type="button"
+                className="button button-plain"
+                style={{ alignSelf: 'flex-end', padding: 0 }}
+                onClick={() => {
+                  setForgotPassword(true);
+                  setErrorMessage('');
+                }}
+              >
+                Forgot password?
+              </button>
+
+              {errorMessage && (
+                <p role="alert" style={{ color: '#b54747' }}>
+                  {errorMessage}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="button button-dark auth-continue"
+                disabled={loading}
+              >
+                {loading ? 'Signing in...' : 'Sign in'}
+                {!loading && <ArrowRight size={16} />}
+              </button>
+            </form>
+
+            <small className="auth-legal">
+              Your account permissions are determined by UniCraft,
+              not by a role you select.
+            </small>
+          </>
+        )}
       </div>
     </div>
   );

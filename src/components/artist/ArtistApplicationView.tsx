@@ -1,10 +1,23 @@
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
-function ArtistApplicationView() {
-  const [form, setForm] = useState({
+interface ArtistApplicationViewProps {
+  userId: string;
+}
+
+interface ApplicationForm {
+  full_name: string;
+  email: string;
+  phone: string;
+  specialty: string;
+  bio: string;
+  portfolio_url: string;
+}
+
+function ArtistApplicationView({ userId }: ArtistApplicationViewProps) {
+  const [form, setForm] = useState<ApplicationForm>({
     full_name: '',
     email: '',
     phone: '',
@@ -17,20 +30,27 @@ function ArtistApplicationView() {
   const [message, setMessage] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (!userId) {
+      setMessage('Please sign in before submitting an application.');
+      return;
+    }
 
     setLoading(true);
     setMessage('');
     setSuccess(false);
 
     const application = {
+      user_id: userId,
       full_name: form.full_name.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
       specialty: form.specialty.trim(),
       bio: form.bio.trim(),
       portfolio_url: form.portfolio_url.trim() || null,
+      status: 'pending',
     };
 
     try {
@@ -38,7 +58,15 @@ function ArtistApplicationView() {
         .from('artist_applications')
         .insert(application);
 
-      if (error) throw error;
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error(
+            'You already have a pending application. Please wait for our team to review it.'
+          );
+        }
+
+        throw error;
+      }
 
       setSuccess(true);
       setMessage(
@@ -53,10 +81,30 @@ function ArtistApplicationView() {
         bio: '',
         portfolio_url: '',
       });
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Artist application submission failed:', error);
+
+      const supabaseError = error as {
+        message?: string;
+        details?: string;
+        hint?: string;
+        code?: string;
+      };
+
+      const errorMessage = [
+        supabaseError.message,
+        supabaseError.details,
+        supabaseError.hint,
+        supabaseError.code
+          ? `Error code: ${supabaseError.code}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
       setMessage(
-        'We could not submit your application. Please try again. If the problem continues, contact UniCraft.'
+        errorMessage ||
+          'Unknown error. Please check the browser console.'
       );
     } finally {
       setLoading(false);
@@ -67,14 +115,23 @@ function ArtistApplicationView() {
     <div className="container page-container">
       <div className="page-intro">
         <div className="eyebrow">JOIN THE UNICRAFT COMMUNITY</div>
-        <h1>Your creativity deserves<br /><em>a bigger audience.</em></h1>
+
+        <h1>
+          Your creativity deserves
+          <br />
+          <em>a bigger audience.</em>
+        </h1>
+
         <p>
-          Are you an artist or handmade creator? Apply to collaborate with
-          UniCraft and let more people discover your work.
+          Are you an artist or handmade creator? Apply to collaborate
+          with UniCraft and let more people discover your work.
         </p>
       </div>
 
-      <div className="dashboard-panel" style={{ maxWidth: '720px', margin: '0 auto' }}>
+      <div
+        className="dashboard-panel"
+        style={{ maxWidth: '720px', margin: '0 auto' }}
+      >
         <div className="panel-heading">
           <div>
             <h2>Artist collaboration application</h2>
@@ -84,12 +141,16 @@ function ArtistApplicationView() {
 
         {success ? (
           <div className="order-success">
-            <span><Check size={28} /></span>
+            <span>
+              <Check size={28} />
+            </span>
+
             <h2>Thank you for applying!</h2>
             <p>{message}</p>
+
             <p>
-              Our UniCraft team will review your application. If approved,
-              we will contact you about the next steps.
+              Our UniCraft team will review your application.
+              If approved, we will contact you about the next steps.
             </p>
           </div>
         ) : (
@@ -102,7 +163,9 @@ function ArtistApplicationView() {
                 maxLength={120}
                 autoComplete="name"
                 value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, full_name: e.target.value })
+                }
                 placeholder="Enter your full name"
               />
             </label>
@@ -115,7 +178,9 @@ function ArtistApplicationView() {
                 maxLength={254}
                 autoComplete="email"
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, email: e.target.value })
+                }
                 placeholder="you@example.com"
               />
             </label>
@@ -128,7 +193,9 @@ function ArtistApplicationView() {
                 maxLength={30}
                 autoComplete="tel"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, phone: e.target.value })
+                }
                 placeholder="01XXXXXXXXX"
               />
             </label>
@@ -140,7 +207,9 @@ function ArtistApplicationView() {
                 required
                 maxLength={150}
                 value={form.specialty}
-                onChange={(e) => setForm({ ...form, specialty: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, specialty: e.target.value })
+                }
                 placeholder="e.g. Jewellery, pottery, candles, painting"
               />
             </label>
@@ -152,7 +221,9 @@ function ArtistApplicationView() {
                 maxLength={2000}
                 rows={5}
                 value={form.bio}
-                onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, bio: e.target.value })
+                }
                 placeholder="Describe your creative journey and handmade products..."
               />
             </label>
@@ -163,13 +234,23 @@ function ArtistApplicationView() {
                 type="url"
                 maxLength={500}
                 value={form.portfolio_url}
-                onChange={(e) => setForm({ ...form, portfolio_url: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, portfolio_url: e.target.value })
+                }
                 placeholder="https://instagram.com/yourstudio"
               />
             </label>
 
             {message && (
-              <p role="alert" style={{ color: '#b54747' }}>{message}</p>
+              <p
+                role="alert"
+                style={{
+                  color: '#b54747',
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {message}
+              </p>
             )}
 
             <button
@@ -182,9 +263,9 @@ function ArtistApplicationView() {
             </button>
 
             <small>
-              Submitting an application does not automatically create an
-              artist account. Our team will review your application before
-              approving collaboration.
+              Submitting an application does not automatically create
+              an artist account. Our team will review your application
+              before approving collaboration.
             </small>
           </form>
         )}

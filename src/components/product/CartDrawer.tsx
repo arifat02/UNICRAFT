@@ -10,12 +10,12 @@ import {
 } from 'lucide-react';
 
 type Product = {
-  id: number;
+  id: number | string;
   name: string;
   category: string;
   price: number;
   creator: string;
-  creatorId: number;
+  creatorId: number | string;
   rating: number;
   reviews: number;
   image: string;
@@ -26,7 +26,7 @@ type Product = {
 };
 
 type CartLine = {
-  productId: number;
+  productId: number | string;
   quantity: number;
   product?: Product;
 };
@@ -35,7 +35,7 @@ type CartDrawerProps = {
   lines: CartLine[];
   subtotal: number;
   onClose: () => void;
-  onQuantity: (id: number, delta: number) => void;
+  onQuantity: (id: number | string, delta: number) => void;
   onCheckout: () => void;
 };
 
@@ -49,6 +49,11 @@ export default function CartDrawer({
   onQuantity,
   onCheckout,
 }: CartDrawerProps) {
+  const hasOutOfStock = lines.some(
+    ({ product, quantity }) =>
+      !product || product.stock < quantity
+  );
+
   return (
     <div
       className="drawer-backdrop"
@@ -81,19 +86,37 @@ export default function CartDrawer({
                       <strong>{money(product.price)}</strong>
 
                       <div className="quantity-control">
-                        <button onClick={() => onQuantity(productId, -1)}>
+                        <button
+                          onClick={() => onQuantity(productId, -1)}
+                        >
                           <Minus size={12} />
                         </button>
+
                         <span>{quantity}</span>
-                        <button onClick={() => onQuantity(productId, 1)}>
+
+                        <button
+                          onClick={() => onQuantity(productId, 1)}
+                          disabled={
+                            quantity >= product.stock ||
+                            product.stock <= 0
+                          }
+                        >
                           <Plus size={12} />
                         </button>
                       </div>
+
+                      {quantity > product.stock && (
+                        <small className="stock-warning">
+                          Only {product.stock} available.
+                        </small>
+                      )}
                     </div>
 
                     <button
                       className="remove-line"
-                      onClick={() => onQuantity(productId, -quantity)}
+                      onClick={() =>
+                        onQuantity(productId, -quantity)
+                      }
                       aria-label="Remove item"
                     >
                       <Trash2 size={15} />
@@ -106,7 +129,9 @@ export default function CartDrawer({
             <div className="drawer-bottom">
               <div className="shipping-note">
                 <Truck size={16} />
-                <span>Delivery options are confirmed at checkout.</span>
+                <span>
+                  Delivery options are confirmed at checkout.
+                </span>
               </div>
 
               <div className="subtotal-line">
@@ -121,11 +146,15 @@ export default function CartDrawer({
               <button
                 className="button button-dark checkout-button"
                 onClick={onCheckout}
+                disabled={hasOutOfStock}
               >
                 Continue to checkout <ArrowRight size={17} />
               </button>
 
-              <button className="continue-shopping" onClick={onClose}>
+              <button
+                className="continue-shopping"
+                onClick={onClose}
+              >
                 Continue exploring
               </button>
             </div>
