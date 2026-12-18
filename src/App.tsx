@@ -9,7 +9,7 @@ import CartDrawer from './components/product/CartDrawer';
 import ProductModal from './components/product/ProductModal';
 import ArtistDashboard, {
   type ArtistTab,
-} from './components/artist/ArtistDashboard';import AdminView from './components/admin/AdminView';
+} from './components/artist/ArtistDashboard'; import AdminView from './components/admin/AdminView';
 import AuthModal from './components/auth/AuthModal';
 import { useAuth } from './hooks/useAuth';
 import { useEffect, useMemo, useState } from 'react';
@@ -84,7 +84,7 @@ function App() {
     handleAuthenticated,
     signOut,
   } = useAuth();
-const [artistTab, setArtistTab] = useState<ArtistTab>('dashboard');
+  const [artistTab, setArtistTab] = useState<ArtistTab>('dashboard');
   const [view, setView] = useState<View>('home');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -597,30 +597,30 @@ const [artistTab, setArtistTab] = useState<ArtistTab>('dashboard');
 
   // Admins get a separate dashboard layout.
   // They never see the public storefront.
-if (user && role === 'admin') {
-  return (
-    <div className="app-shell">
-      <AdminView
-        onSignOut={async () => {
-          try {
-            await signOut();
-            setView('home');
-            setToast('You have signed out.');
-          } catch {
-            setToast('Could not sign out. Please try again.');
-          }
-        }}
-      />
+  if (user && role === 'admin') {
+    return (
+      <div className="app-shell">
+        <AdminView
+          onSignOut={async () => {
+            try {
+              await signOut();
+              setView('home');
+              setToast('You have signed out.');
+            } catch {
+              setToast('Could not sign out. Please try again.');
+            }
+          }}
+        />
 
-      {toast && (
-        <div className="toast">
-          <Check size={16} />
-          {toast}
-        </div>
-      )}
-    </div>
-  );
-}
+        {toast && (
+          <div className="toast">
+            <Check size={16} />
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="app-shell">
       <div className="announcement">
@@ -653,81 +653,81 @@ if (user && role === 'admin') {
           </span>
         </button>
 
-    <nav className={`main-nav ${mobileMenu ? 'open' : ''}`}>
-  {user && role === 'artist' && view === 'seller' ? (
-    <>
-      <button
-        className={artistTab === 'dashboard' ? 'active' : ''}
-        onClick={() => {
-          setArtistTab('dashboard');
-          setMobileMenu(false);
-        }}
-      >
-        Dashboard
-      </button>
+        <nav className={`main-nav ${mobileMenu ? 'open' : ''}`}>
+          {user && role === 'artist' && view === 'seller' ? (
+            <>
+              <button
+                className={artistTab === 'dashboard' ? 'active' : ''}
+                onClick={() => {
+                  setArtistTab('dashboard');
+                  setMobileMenu(false);
+                }}
+              >
+                Dashboard
+              </button>
 
-      <button
-        className={artistTab === 'products' ? 'active' : ''}
-        onClick={() => {
-          setArtistTab('products');
-          setMobileMenu(false);
-        }}
-      >
-        My Products
-      </button>
+              <button
+                className={artistTab === 'products' ? 'active' : ''}
+                onClick={() => {
+                  setArtistTab('products');
+                  setMobileMenu(false);
+                }}
+              >
+                My Products
+              </button>
 
-      <button
-        className={artistTab === 'sales' ? 'active' : ''}
-        onClick={() => {
-          setArtistTab('sales');
-          setMobileMenu(false);
-        }}
-      >
-        Sales
-      </button>
+              <button
+                className={artistTab === 'sales' ? 'active' : ''}
+                onClick={() => {
+                  setArtistTab('sales');
+                  setMobileMenu(false);
+                }}
+              >
+                Sales
+              </button>
 
-      <button
-        className={artistTab === 'earnings' ? 'active' : ''}
-        onClick={() => {
-          setArtistTab('earnings');
-          setMobileMenu(false);
-        }}
-      >
-        Earnings
-      </button>
-    </>
-  ) : (
-    <>
-      <button
-        className={view === 'shop' ? 'active' : ''}
-        onClick={() => navigate('shop')}
-      >
-        Shop
-      </button>
+              <button
+                className={artistTab === 'earnings' ? 'active' : ''}
+                onClick={() => {
+                  setArtistTab('earnings');
+                  setMobileMenu(false);
+                }}
+              >
+                Earnings
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className={view === 'shop' ? 'active' : ''}
+                onClick={() => navigate('shop')}
+              >
+                Shop
+              </button>
 
-      <button
-        className={view === 'creators' ? 'active' : ''}
-        onClick={() => navigate('creators')}
-      >
-        Meet the makers
-      </button>
+              <button
+                className={view === 'creators' ? 'active' : ''}
+                onClick={() => navigate('creators')}
+              >
+                Meet the makers
+              </button>
 
-      <button
-        className={view === 'story' ? 'active' : ''}
-        onClick={() => navigate('story')}
-      >
-        Our story
-      </button>
+              <button
+                className={view === 'story' ? 'active' : ''}
+                onClick={() => navigate('story')}
+              >
+                Our story
+              </button>
 
-      <button
-        className={view === 'events' ? 'active' : ''}
-        onClick={() => navigate('events')}
-      >
-        Events
-      </button>
-    </>
-  )}
-</nav>
+              <button
+                className={view === 'events' ? 'active' : ''}
+                onClick={() => navigate('events')}
+              >
+                Events
+              </button>
+            </>
+          )}
+        </nav>
 
         <div className="header-actions">
           <label className="header-search">
@@ -786,9 +786,9 @@ if (user && role === 'admin') {
                     {role === 'artist' && (
                       <button
                         onClick={() => {
-                      setArtistTab('dashboard');
-navigate('seller');
-setAccountOpen(false);
+                          setArtistTab('dashboard');
+                          navigate('seller');
+                          setAccountOpen(false);
                         }}
                       >
                         <Store size={16} /> Artist dashboard
@@ -950,10 +950,10 @@ setAccountOpen(false);
               <p>Verifying your account...</p>
             </div>
           ) : user && role === 'artist' ? (
-<ArtistDashboard
-  userId={user.id}
-  activeTab={artistTab}
-/>          ) : (
+            <ArtistDashboard
+              userId={user.id}
+              activeTab={artistTab}
+            />) : (
             <div className="container page-container">
               <div className="empty-state">
                 <ShieldCheck size={30} />
@@ -979,7 +979,7 @@ setAccountOpen(false);
               <p>Verifying your account...</p>
             </div>
           ) : user && role === 'admin' ? (
-  <AdminView onSignOut={signOut} />
+            <AdminView onSignOut={signOut} />
           ) : (
             <div className="container page-container">
               <div className="empty-state">
@@ -1023,27 +1023,27 @@ setAccountOpen(false);
         />
       )}
 
-     {selectedProduct && (
-  <ProductModal
-    product={selectedProduct}
-    creator={creators.find(
-      (creator) =>
-        String(creator.id) === String(selectedProduct.creatorId)
-    )}
-    quantity={
-      cart.find(
-        (item) =>
-          String(item.productId) === String(selectedProduct.id)
-      )?.quantity || 0
-    }
-    onClose={() => setSelectedProduct(null)}
-    onAdd={() => addToCart(selectedProduct.id)}
-    onQuantity={(delta) =>
-      updateQuantity(selectedProduct.id, delta)
-    }
-    onCreator={openCreator}
-  />
-)}
+      {selectedProduct && (
+        <ProductModal
+          product={selectedProduct}
+          creator={creators.find(
+            (creator) =>
+              String(creator.id) === String(selectedProduct.creatorId)
+          )}
+          quantity={
+            cart.find(
+              (item) =>
+                String(item.productId) === String(selectedProduct.id)
+            )?.quantity || 0
+          }
+          onClose={() => setSelectedProduct(null)}
+          onAdd={() => addToCart(selectedProduct.id)}
+          onQuantity={(delta) =>
+            updateQuantity(selectedProduct.id, delta)
+          }
+          onCreator={openCreator}
+        />
+      )}
 
       {checkoutOpen && (
         <CheckoutModal
@@ -1061,10 +1061,10 @@ setAccountOpen(false);
 
             if (userRole === 'admin') {
               navigate('admin');
-           } else if (userRole === 'artist') {
-  setArtistTab('dashboard');
-  navigate('seller');
-} else {
+            } else if (userRole === 'artist') {
+              setArtistTab('dashboard');
+              navigate('seller');
+            } else {
               navigate('home');
             }
 
@@ -1145,6 +1145,17 @@ function HomeView({
   categories: Category[];
   categoriesLoading: boolean;
 }) {
+  const heroImage = products.find((p) => p.image)?.image;
+
+  const secondaryHeroImage = products.find(
+    (p) => p.image && p.image !== heroImage
+  )?.image;
+
+  const featuredMaker = creators.find((c) => c.cover || c.image);
+
+  const makersWithPhotos = creators.slice(0, 3);
+
+  const artistPlaceholder = "/images/artist-placeholder.png";
   return (
     <>
       <section className="hero-section container">
@@ -1153,59 +1164,92 @@ function HomeView({
             <span className="eyebrow-line" />
             A marketplace with a human touch
           </div>
+
           <h1>
             Find things
             <br />
             made with <em>heart.</em>
           </h1>
+
           <p>
             Thoughtful pieces, made by creative hands. Discover the makers,
             stories and little details behind things worth keeping.
           </p>
+
           <div className="hero-actions">
-            <button className="button button-dark" onClick={() => onNavigate('shop')}>
+            <button
+              className="button button-dark"
+              onClick={() => onNavigate("shop")}
+            >
               Explore the collection <ArrowRight size={17} />
             </button>
-            <button className="button button-plain" onClick={() => onNavigate('creators')}>
+
+            <button
+              className="button button-plain"
+              onClick={() => onNavigate("creators")}
+            >
               Meet our makers <ArrowUpRight size={16} />
             </button>
           </div>
 
           <div className="hero-proof">
             <div className="avatar-stack">
-              {creators.slice(0, 3).map((creator) => (
+              {makersWithPhotos.map((creator) => (
                 <img
                   key={creator.id}
-                  src={creator.image || '/placeholder-maker.png'}
+                  src={creator.image || artistPlaceholder}
                   alt={creator.name}
                 />
               ))}
             </div>
+
             <span>
               <b>Independent creators</b>
-              <small>Real people. Original pieces.</small>
+              <small>
+                {creatorsLoading
+                  ? "Discovering our makers..."
+                  : `${creators.length} published makers`}
+              </small>
             </span>
+
             <span className="hero-proof-divider" />
+
             <span className="rating-proof">
-              <Star size={14} fill="currentColor" /> 4.9/5
-              <small>maker-loved finds</small>
+              <Users size={14} />
+              <small>Made by real people</small>
             </span>
           </div>
         </div>
 
         <div className="hero-visual">
           <div className="hero-image-main">
-            <img
-              src="https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=1100&q=90"
-              alt="Handmade objects and home decor"
-            />
+            {heroImage ? (
+              <img src={heroImage} alt="Handmade product from UniCraft" />
+            ) : (
+              <div className="hero-image-placeholder">
+                <Flower2 size={64} />
+                <span>
+                  {productsLoading
+                    ? "Discovering handmade pieces..."
+                    : "Handmade pieces coming soon"}
+                </span>
+              </div>
+            )}
           </div>
+
           <div className="hero-image-small">
-            <img
-              src="https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=600&q=85"
-              alt="Handmade ceramic pottery"
-            />
+            {secondaryHeroImage ? (
+              <img
+                src={secondaryHeroImage}
+                alt="Another handmade product from UniCraft"
+              />
+            ) : (
+              <div className="hero-image-placeholder">
+                <Heart size={36} />
+              </div>
+            )}
           </div>
+
           <div className="hero-stamp">
             <span>THE ART OF</span>
             <Flower2 size={22} />
@@ -1215,6 +1259,7 @@ function HomeView({
               BY HAND
             </b>
           </div>
+
           <div className="hero-note">
             <span className="note-dot" />
             A little more meaningful
@@ -1230,6 +1275,7 @@ function HomeView({
             <small>Know who made it</small>
           </span>
         </div>
+
         <div>
           <HandmadeMark />
           <span>
@@ -1237,6 +1283,7 @@ function HomeView({
             <small>Not mass-produced</small>
           </span>
         </div>
+
         <div>
           <Truck size={20} />
           <span>
@@ -1244,6 +1291,7 @@ function HomeView({
             <small>From maker to you</small>
           </span>
         </div>
+
         <div>
           <Heart size={20} />
           <span>
@@ -1258,8 +1306,9 @@ function HomeView({
           eyebrow="Browse by feeling"
           title="A little something for every corner"
           link="View all categories"
-          onLink={() => onNavigate('shop')}
+          onLink={() => onNavigate("shop")}
         />
+
         <div className="category-grid">
           {categoriesLoading ? (
             <p>Loading categories...</p>
@@ -1271,13 +1320,23 @@ function HomeView({
                 onClick={() => onCategory(cat.name)}
               >
                 <div className="category-image">
-                <img
-  src={cat.image_url || '/images/category-placeholder.jpg'}
-  alt={cat.name}
-  loading="lazy"
-/>
-                  <span><ArrowUpRight size={17} /></span>
+                  {cat.image_url ? (
+                    <img
+                      src={cat.image_url}
+                      alt={cat.name}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="hero-image-placeholder">
+                      <Flower2 size={32} />
+                    </div>
+                  )}
+
+                  <span>
+                    <ArrowUpRight size={17} />
+                  </span>
                 </div>
+
                 <b>{cat.name}</b>
                 <small>Explore collection</small>
               </button>
@@ -1293,8 +1352,9 @@ function HomeView({
           eyebrow="Picked with care"
           title="Pieces you'll want to keep"
           link="Shop everything"
-          onLink={() => onNavigate('shop')}
+          onLink={() => onNavigate("shop")}
         />
+
         <div className="product-grid">
           {productsLoading ? (
             <p>Loading handmade pieces...</p>
@@ -1315,28 +1375,54 @@ function HomeView({
 
       <section className="maker-feature container">
         <div className="maker-feature-image">
-          <img
-            src="https://images.unsplash.com/photo-1565193298595-6fd176e1a9d1?auto=format&fit=crop&w=1000&q=90"
-            alt="Artisan shaping a handmade ceramic piece"
-          />
+          {featuredMaker?.cover || featuredMaker?.image ? (
+            <img
+              src={featuredMaker.cover || featuredMaker.image}
+              alt={`Work by ${featuredMaker.name}`}
+            />
+          ) : heroImage ? (
+            <img src={heroImage} alt="A handmade UniCraft product" />
+          ) : (
+            <div className="hero-image-placeholder">
+              <Flower2 size={64} />
+              <span>
+                {creatorsLoading || productsLoading
+                  ? "Discovering our makers..."
+                  : "Every piece has a process"}
+              </span>
+            </div>
+          )}
+
           <div className="image-caption">
-            <span>IN THE MAKER'S STUDIO</span>
+            <span>
+              {featuredMaker
+                ? `MEET ${featuredMaker.name.toUpperCase()}`
+                : "THE MAKER'S STUDIO"}
+            </span>
             <b>Every piece has a process.</b>
           </div>
         </div>
+
         <div className="maker-feature-copy">
           <div className="eyebrow">More than just a product</div>
+
           <h2>
             Behind every handmade piece is a pair of hands, and a story.
           </h2>
+
           <p>
             We bring independent makers and thoughtful buyers together. From
             the first sketch to the final finish, every object carries a little
             bit of its maker with it.
           </p>
-          <button className="button button-outline" onClick={() => onNavigate('story')}>
+
+          <button
+            className="button button-outline"
+            onClick={() => onNavigate("story")}
+          >
             Get to know Unicraft <ArrowRight size={16} />
           </button>
+
           <div className="maker-signature">
             Made with care, <span>always.</span>
           </div>
@@ -1348,8 +1434,9 @@ function HomeView({
           eyebrow="People behind the pieces"
           title="Meet the makers"
           link="Meet all creators"
-          onLink={() => onNavigate('creators')}
+          onLink={() => onNavigate("creators")}
         />
+
         <div className="creator-mini-grid">
           {creatorsLoading ? (
             <p>Loading our makers...</p>
@@ -1360,10 +1447,14 @@ function HomeView({
                 key={c.id}
                 onClick={() => onCreator(c.id)}
               >
-                <img
-                  src={c.image || '/placeholder-maker.png'}
-                  alt={c.name}
-                />
+                {c.image ? (
+                  <img src={c.image} alt={c.name} />
+                ) : (
+                  <div className="hero-image-placeholder">
+                    <Users size={24} />
+                  </div>
+                )}
+
                 <span>
                   <b>
                     {c.name}
@@ -1372,11 +1463,14 @@ function HomeView({
                   <small>{c.specialty}</small>
                   <em>{c.location}</em>
                 </span>
+
                 <ArrowUpRight size={17} />
               </button>
             ))
           ) : (
-            <p>Our makers will appear here once their profiles are published.</p>
+            <p>
+              Our makers will appear here once their profiles are published.
+            </p>
           )}
         </div>
       </section>
@@ -1391,13 +1485,13 @@ function HomeView({
               from the world of handmade.
             </p>
           </div>
+
           <Newsletter />
         </div>
       </section>
     </>
   );
 }
-
 function HandmadeMark() {
   return (
     <span className="handmade-mark">
@@ -1589,7 +1683,7 @@ function ShopView({
       </div>
 
 
-            {productsLoading ? (
+      {productsLoading ? (
         <div className="empty-state">
           <p>Loading handmade pieces...</p>
         </div>
@@ -2044,7 +2138,7 @@ function Footer({
               <Instagram size={17} />
             </a>
             <a
-              href="https://www.facebook.com/"
+              href="[https://www.facebook.com/share/1Frqx4TKpC/"
               aria-label="Facebook"
               target="_blank"
               rel="noreferrer"
