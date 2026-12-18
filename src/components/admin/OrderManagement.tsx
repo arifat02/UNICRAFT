@@ -1,7 +1,12 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Package, RefreshCw, ShoppingBag } from 'lucide-react';
+import {
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  CheckCircle,
+} from 'lucide-react';
 
 type Order = {
   id: string;
@@ -41,6 +46,8 @@ export default function OrderManagement() {
   const [items, setItems] = useState<Record<string, OrderItem[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState('');
 
   async function fetchOrders() {
     setLoading(true);
@@ -100,18 +107,58 @@ export default function OrderManagement() {
     void fetchOrders();
   }, []);
 
+  async function handleConfirmOrder(order: Order) {
+    const confirmed = window.confirm(
+      `Have you contacted ${order.recipient_name} at ${order.phone}, and has the customer agreed to this order?\n\nConfirming will deduct the ordered quantities from product stock.`
+    );
+
+    if (!confirmed) return;
+
+    setConfirmingOrderId(order.id);
+    setError('');
+    setSuccessMessage('');
+
+    try {
+      const { error: confirmError } = await supabase.rpc(
+        'confirm_order_and_deduct_stock',
+        {
+          p_order_id: order.id,
+        }
+      );
+
+      if (confirmError) throw confirmError;
+
+      setSuccessMessage(
+        `Order ${order.order_number} confirmed. Product stock has been updated.`
+      );
+
+      await fetchOrders();
+    } catch (err: unknown) {
+      console.error('Order confirmation failed:', err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not confirm this order.'
+      );
+    } finally {
+      setConfirmingOrderId(null);
+    }
+  }
+
   return (
     <section className="dashboard-panel" style={{ marginBottom: 24 }}>
       <div className="panel-heading">
         <div>
           <h2>Customer orders</h2>
-          <p>View orders placed through the UniCraft store.</p>
+          <p>View and confirm orders placed through the UniCraft store.</p>
         </div>
 
         <button
+          type="button"
           className="button button-plain"
           onClick={() => void fetchOrders()}
-          disabled={loading}
+          disabled={loading || confirmingOrderId !== null}
         >
           <RefreshCw size={15} />
           {loading ? 'Loading...' : 'Refresh'}
@@ -120,7 +167,14 @@ export default function OrderManagement() {
 
       {error && (
         <p role="alert" style={{ color: '#b42318' }}>
-          Could not load orders: {error}
+          {error}
+        </p>
+      )}
+
+      {successMessage && (
+        <p role="status" style={{ color: '#267a45' }}>
+          <CheckCircle size={16} style={{ verticalAlign: 'middle' }} />{' '}
+          {successMessage}
         </p>
       )}
 
@@ -134,7 +188,7 @@ export default function OrderManagement() {
         </div>
       )}
 
-      {!loading && !error && orders.map((order) => (
+      {!loading && orders.map((order) => (
         <details
           key={order.id}
           style={{
@@ -249,6 +303,26 @@ export default function OrderManagement() {
               <p>Discount: {money(order.discount_amount)}</p>
               <h3>Total: {money(order.total)}</h3>
             </div>
+
+{String(order.status).trim().toLowerCase() === 'placed' && (              <div style={{ marginTop: 20 }}>
+                <button
+                  type="button"
+                  className="button button-dark"
+                  onClick={() => void handleConfirmOrder(order)}
+                  disabled={confirmingOrderId !== null}
+                >
+                  <CheckCircle size={16} />
+                  {confirmingOrderId === order.id
+                    ? 'Confirming...'
+                    : 'Confirm Order'}
+                </button>
+
+                <p style={{ color: '#777', fontSize: 13 }}>
+                  Confirm only after contacting the customer and receiving
+                  their agreement. Stock will be deducted upon confirmation.
+                </p>
+              </div>
+            )}
           </div>
         </details>
       ))}

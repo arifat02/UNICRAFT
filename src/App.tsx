@@ -7,8 +7,9 @@ import CheckoutModal, {
 } from './components/product/CheckoutModal';
 import CartDrawer from './components/product/CartDrawer';
 import ProductModal from './components/product/ProductModal';
-import ArtistDashboard from './components/artist/ArtistDashboard';
-import AdminView from './components/admin/AdminView';
+import ArtistDashboard, {
+  type ArtistTab,
+} from './components/artist/ArtistDashboard';import AdminView from './components/admin/AdminView';
 import AuthModal from './components/auth/AuthModal';
 import { useAuth } from './hooks/useAuth';
 import { useEffect, useMemo, useState } from 'react';
@@ -83,7 +84,7 @@ function App() {
     handleAuthenticated,
     signOut,
   } = useAuth();
-
+const [artistTab, setArtistTab] = useState<ArtistTab>('dashboard');
   const [view, setView] = useState<View>('home');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -524,8 +525,7 @@ function App() {
     );
   };
 
-  // Guest checkout is allowed. Signed-in customers can also place orders.
-  // Artist and admin accounts cannot place customer orders.
+
   const placeCustomerOrder = async (
     details: CheckoutDetails
   ): Promise<string> => {
@@ -571,24 +571,7 @@ function App() {
     // Clear the cart only after Supabase confirms the order.
     setCart([]);
 
-    // Update displayed stock immediately.
-    setProducts((currentProducts) =>
-      currentProducts.map((product) => {
-        const cartItem = cart.find(
-          (item) => String(item.productId) === String(product.id)
-        );
 
-        return cartItem
-          ? {
-            ...product,
-            stock: Math.max(
-              0,
-              product.stock - cartItem.quantity
-            ),
-          }
-          : product;
-      })
-    );
 
     return result.order_number;
   };
@@ -670,35 +653,81 @@ if (user && role === 'admin') {
           </span>
         </button>
 
-        <nav className={`main-nav ${mobileMenu ? 'open' : ''}`}>
-          <button
-            className={view === 'shop' ? 'active' : ''}
-            onClick={() => navigate('shop')}
-          >
-            Shop
-          </button>
+    <nav className={`main-nav ${mobileMenu ? 'open' : ''}`}>
+  {user && role === 'artist' && view === 'seller' ? (
+    <>
+      <button
+        className={artistTab === 'dashboard' ? 'active' : ''}
+        onClick={() => {
+          setArtistTab('dashboard');
+          setMobileMenu(false);
+        }}
+      >
+        Dashboard
+      </button>
 
-          <button
-            className={view === 'creators' ? 'active' : ''}
-            onClick={() => navigate('creators')}
-          >
-            Meet the makers
-          </button>
+      <button
+        className={artistTab === 'products' ? 'active' : ''}
+        onClick={() => {
+          setArtistTab('products');
+          setMobileMenu(false);
+        }}
+      >
+        My Products
+      </button>
 
-          <button
-            className={view === 'story' ? 'active' : ''}
-            onClick={() => navigate('story')}
-          >
-            Our story
-          </button>
+      <button
+        className={artistTab === 'sales' ? 'active' : ''}
+        onClick={() => {
+          setArtistTab('sales');
+          setMobileMenu(false);
+        }}
+      >
+        Sales
+      </button>
 
-          <button
-            className={view === 'events' ? 'active' : ''}
-            onClick={() => navigate('events')}
-          >
-            Events
-          </button>
-        </nav>
+      <button
+        className={artistTab === 'earnings' ? 'active' : ''}
+        onClick={() => {
+          setArtistTab('earnings');
+          setMobileMenu(false);
+        }}
+      >
+        Earnings
+      </button>
+    </>
+  ) : (
+    <>
+      <button
+        className={view === 'shop' ? 'active' : ''}
+        onClick={() => navigate('shop')}
+      >
+        Shop
+      </button>
+
+      <button
+        className={view === 'creators' ? 'active' : ''}
+        onClick={() => navigate('creators')}
+      >
+        Meet the makers
+      </button>
+
+      <button
+        className={view === 'story' ? 'active' : ''}
+        onClick={() => navigate('story')}
+      >
+        Our story
+      </button>
+
+      <button
+        className={view === 'events' ? 'active' : ''}
+        onClick={() => navigate('events')}
+      >
+        Events
+      </button>
+    </>
+  )}
+</nav>
 
         <div className="header-actions">
           <label className="header-search">
@@ -757,8 +786,9 @@ if (user && role === 'admin') {
                     {role === 'artist' && (
                       <button
                         onClick={() => {
-                          navigate('seller');
-                          setAccountOpen(false);
+                      setArtistTab('dashboard');
+navigate('seller');
+setAccountOpen(false);
                         }}
                       >
                         <Store size={16} /> Artist dashboard
@@ -920,8 +950,10 @@ if (user && role === 'admin') {
               <p>Verifying your account...</p>
             </div>
           ) : user && role === 'artist' ? (
-            <ArtistDashboard userId={user.id} />
-          ) : (
+<ArtistDashboard
+  userId={user.id}
+  activeTab={artistTab}
+/>          ) : (
             <div className="container page-container">
               <div className="empty-state">
                 <ShieldCheck size={30} />
@@ -991,18 +1023,27 @@ if (user && role === 'admin') {
         />
       )}
 
-      {selectedProduct && (
-        <ProductModal
-          product={selectedProduct}
-          creator={creators.find(
-            (creator) =>
-              String(creator.id) === String(selectedProduct.creatorId)
-          )}
-          onClose={() => setSelectedProduct(null)}
-          onAdd={() => addToCart(selectedProduct.id)}
-          onCreator={openCreator}
-        />
-      )}
+     {selectedProduct && (
+  <ProductModal
+    product={selectedProduct}
+    creator={creators.find(
+      (creator) =>
+        String(creator.id) === String(selectedProduct.creatorId)
+    )}
+    quantity={
+      cart.find(
+        (item) =>
+          String(item.productId) === String(selectedProduct.id)
+      )?.quantity || 0
+    }
+    onClose={() => setSelectedProduct(null)}
+    onAdd={() => addToCart(selectedProduct.id)}
+    onQuantity={(delta) =>
+      updateQuantity(selectedProduct.id, delta)
+    }
+    onCreator={openCreator}
+  />
+)}
 
       {checkoutOpen && (
         <CheckoutModal
@@ -1020,9 +1061,10 @@ if (user && role === 'admin') {
 
             if (userRole === 'admin') {
               navigate('admin');
-            } else if (userRole === 'artist') {
-              navigate('seller');
-            } else {
+           } else if (userRole === 'artist') {
+  setArtistTab('dashboard');
+  navigate('seller');
+} else {
               navigate('home');
             }
 

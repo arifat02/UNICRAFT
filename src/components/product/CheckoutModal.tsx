@@ -1,11 +1,12 @@
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   Check,
   Wallet,
   X,
 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 
 const money = (amount: number) =>
   `৳${amount.toLocaleString('en-BD')}`;
@@ -36,16 +37,85 @@ export default function CheckoutModal({
   const [area, setArea] = useState('');
   const [city, setCity] = useState('Dhaka');
   const [customerNote, setCustomerNote] = useState('');
+
+  const [profileLoading, setProfileLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [orderNumber, setOrderNumber] = useState('');
+
+  // Automatically fill delivery details for registered customers.
+  // Guest customers can enter their details manually.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCustomerProfile() {
+      setProfileLoading(true);
+
+      try {
+        const { data: authData, error: authError } =
+          await supabase.auth.getUser();
+                  if (authError) throw authError;
+
+console.log('Logged-in user:', authData.user?.id);
+console.log('Logged-in email:', authData.user?.email);
+
+        if (!authData.user) return;
+
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select(
+            'full_name, phone, district, area, full_address, city'
+          )
+          .eq('id', authData.user.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+console.log('Loaded customer profile:', profile);
+        if (!profile || cancelled) return;
+
+        setRecipientName(profile.full_name || '');
+        setPhone(profile.phone || '');
+        setDeliveryAddress(profile.full_address || '');
+
+        setArea(
+          [profile.area, profile.district]
+            .filter(Boolean)
+            .join(', ')
+        );
+
+        setCity(profile.city || 'Dhaka');
+      } catch (err) {
+        console.error('Could not load customer profile:', err);
+
+        if (!cancelled) {
+          setError(
+            'Could not load your saved details. You can enter them manually.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setProfileLoading(false);
+        }
+      }
+    }
+
+    void loadCustomerProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
 
-    if (!recipientName.trim() || !phone.trim() ||
-        !deliveryAddress.trim() || !city.trim()) {
+    if (
+      !recipientName.trim() ||
+      !phone.trim() ||
+      !deliveryAddress.trim() ||
+      !city.trim()
+    ) {
       setError('Please complete all required delivery details.');
       return;
     }
@@ -101,14 +171,17 @@ export default function CheckoutModal({
         {orderNumber ? (
           <div className="order-success">
             <span><Check size={28} /></span>
-            <div className="eyebrow">ORDER CONFIRMED</div>
+            <div className="eyebrow">ORDER PLACED</div>
             <h2>Thank you for shopping thoughtfully.</h2>
             <p>Your UniCraft order has been placed successfully.</p>
+
             <div className="checkout-total">
               <span>Order number</span>
               <b>{orderNumber}</b>
             </div>
+
             <p>Payment method: Cash on delivery.</p>
+
             <button
               className="button button-dark"
               onClick={onClose}
@@ -123,6 +196,12 @@ export default function CheckoutModal({
             <p className="checkout-subtitle">
               A few details to get your handmade finds home.
             </p>
+
+            {profileLoading && (
+              <p className="checkout-subtitle">
+                Loading your saved delivery details...
+              </p>
+            )}
 
             <form className="checkout-form" onSubmit={handleSubmit}>
               <label>
@@ -166,7 +245,7 @@ export default function CheckoutModal({
                 <input
                   value={area}
                   onChange={(event) => setArea(event.target.value)}
-                  placeholder="e.g. Dhanmondi"
+                  placeholder="e.g. Mirpur, Dhaka"
                 />
               </label>
 
@@ -218,12 +297,14 @@ export default function CheckoutModal({
               <button
                 type="submit"
                 className="button button-dark checkout-button"
-                disabled={loading || subtotal <= 0}
+                disabled={loading || profileLoading || subtotal <= 0}
               >
                 {loading
                   ? 'Placing your order...'
-                  : 'Place order'}
-                {!loading && <ArrowRight size={16} />}
+                  : profileLoading
+                    ? 'Loading details...'
+                    : 'Place order'}
+                {!loading && !profileLoading && <ArrowRight size={16} />}
               </button>
             </form>
           </>

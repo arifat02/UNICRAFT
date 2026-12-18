@@ -1,6 +1,8 @@
 
 import {
   ArrowUpRight,
+  Minus,
+  Plus,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -38,8 +40,10 @@ type Creator = {
 type ProductModalProps = {
   product: Product;
   creator?: Creator;
+  quantity: number;
   onClose: () => void;
   onAdd: () => void;
+  onQuantity: (delta: number) => void;
   onCreator: (id: number | string) => void;
 };
 
@@ -49,8 +53,10 @@ const money = (amount: number) =>
 export default function ProductModal({
   product,
   creator,
+  quantity,
   onClose,
   onAdd,
+  onQuantity,
   onCreator,
 }: ProductModalProps) {
   return (
@@ -116,19 +122,93 @@ export default function ProductModal({
             <span className="availability-dot" />
             {product.stock > 0
               ? `${product.stock} available`
-              : 'Made to order'}
+              : 'Out of stock'}
             <span>·</span>
             Ships from Bangladesh
           </div>
 
-          <button
-            className="button button-dark modal-add-button"
-            onClick={onAdd}
-            disabled={product.stock <= 0}
-          >
-            {product.stock > 0 ? 'Add to bag' : 'Out of stock'}
-            <ShoppingBag size={17} />
-          </button>
+          {quantity > 0 ? (
+            <div
+              className="modal-quantity-control"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+                padding: '12px 16px',
+                border: '1px solid #ded8ce',
+                borderRadius: '8px',
+              }}
+            >
+              <div>
+                <b>In your bag</b>
+                <div style={{ fontSize: '12px', opacity: 0.7 }}>
+                  {quantity} {quantity === 1 ? 'item' : 'items'} added
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '16px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => onQuantity(-1)}
+                  aria-label="Remove one item"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '34px',
+                    height: '34px',
+                    border: '1px solid #ded8ce',
+                    borderRadius: '6px',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Minus size={16} />
+                </button>
+
+                <b style={{ minWidth: '16px', textAlign: 'center' }}>
+                  {quantity}
+                </b>
+
+                <button
+                  type="button"
+                  onClick={() => onQuantity(1)}
+                  disabled={quantity >= product.stock}
+                  aria-label="Add one more item"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '34px',
+                    height: '34px',
+                    border: '1px solid #ded8ce',
+                    borderRadius: '6px',
+                    background: 'transparent',
+                    cursor: quantity >= product.stock ? 'not-allowed' : 'pointer',
+                    opacity: quantity >= product.stock ? 0.4 : 1,
+                  }}
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              className="button button-dark modal-add-button"
+              onClick={onAdd}
+              disabled={product.stock <= 0}
+            >
+              {product.stock > 0 ? 'Add to bag' : 'Out of stock'}
+              <ShoppingBag size={17} />
+            </button>
+          )}
 
           <div className="modal-footnote">
             <ShieldCheck size={14} />

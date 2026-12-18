@@ -12,10 +12,23 @@ export default function AuthModal({
   onClose,
   onAuthenticated,
 }: AuthModalProps) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [district, setDistrict] = useState('');
+  const [city, setCity] = useState('');
+  const [area, setArea] = useState('');
+  const [fullAddress, setFullAddress] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
   const [forgotPassword, setForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
 
@@ -23,6 +36,7 @@ export default function AuthModal({
     e.preventDefault();
     setLoading(true);
     setErrorMessage('');
+    setSuccessMessage('');
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -44,6 +58,68 @@ export default function AuthModal({
         error instanceof Error
           ? error.message
           : 'Unable to sign in. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignup = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (password.length < 6) {
+      setErrorMessage('Password must contain at least 6 characters.');
+      setLoading(false);
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            district: district.trim(),
+            city: city.trim(),
+            area: area.trim(),
+            full_address: fullAddress.trim(),
+            postal_code: postalCode.trim(),
+          },
+          emailRedirectTo: window.location.origin,
+        },
+      });
+
+      if (error) throw error;
+
+      if (!data.user) {
+        throw new Error('Unable to create your account.');
+      }
+
+      if (data.session) {
+        await onAuthenticated(data.user.id);
+      } else {
+        setSuccessMessage(
+          'Your account has been created! Please check your email and verify your email address before signing in.'
+        );
+      }
+    } catch (error) {
+      console.error('Registration failed:', error);
+
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to create your account. Please try again.'
       );
     } finally {
       setLoading(false);
@@ -93,7 +169,7 @@ export default function AuthModal({
           className="modal-close"
           onClick={onClose}
           disabled={loading}
-          aria-label="Close login"
+          aria-label="Close authentication"
         >
           <X size={19} />
         </button>
@@ -185,10 +261,102 @@ export default function AuthModal({
           )
         ) : (
           <>
-            <h2>Welcome back.</h2>
-            <p>Sign in to your UniCraft account.</p>
+            <h2>
+              {mode === 'login' ? 'Welcome back.' : 'Join UniCraft.'}
+            </h2>
 
-            <form className="checkout-form" onSubmit={handleLogin}>
+            <p>
+              {mode === 'login'
+                ? 'Sign in to your UniCraft account.'
+                : 'Create an account and discover handmade treasures.'}
+            </p>
+
+            <form
+              className="checkout-form"
+              onSubmit={mode === 'login' ? handleLogin : handleSignup}
+            >
+              {mode === 'signup' && (
+                <>
+                  <label>
+                    Full name
+                    <input
+                      type="text"
+                      required
+                      autoComplete="name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Your full name"
+                    />
+                  </label>
+
+                  <label>
+                    Phone number
+                    <input
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="01XXXXXXXXX"
+                    />
+                  </label>
+
+                  <label>
+                    District
+                    <input
+                      type="text"
+                      required
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      placeholder="Your district"
+                    />
+                  </label>
+
+                  <label>
+                    City
+                    <input
+                      type="text"
+                      required
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="Your city"
+                    />
+                  </label>
+
+                  <label>
+                    Area
+                    <input
+                      type="text"
+                      required
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      placeholder="Your area or locality"
+                    />
+                  </label>
+
+                  <label>
+                    Full delivery address
+                    <textarea
+                      required
+                      value={fullAddress}
+                      onChange={(e) => setFullAddress(e.target.value)}
+                      placeholder="House, road, building, apartment, etc."
+                      rows={3}
+                    />
+                  </label>
+
+                  <label>
+                    Postal code (optional)
+                    <input
+                      type="text"
+                      value={postalCode}
+                      onChange={(e) => setPostalCode(e.target.value)}
+                      placeholder="Postal code"
+                    />
+                  </label>
+                </>
+              )}
+
               <label>
                 Email address
                 <input
@@ -206,28 +374,52 @@ export default function AuthModal({
                 <input
                   type="password"
                   required
-                  autoComplete="current-password"
+                  minLength={6}
+                  autoComplete={
+                    mode === 'login' ? 'current-password' : 'new-password'
+                  }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                 />
               </label>
 
-              <button
-                type="button"
-                className="button button-plain"
-                style={{ alignSelf: 'flex-end', padding: 0 }}
-                onClick={() => {
-                  setForgotPassword(true);
-                  setErrorMessage('');
-                }}
-              >
-                Forgot password?
-              </button>
+              {mode === 'signup' ? (
+                <label>
+                  Confirm password
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                  />
+                </label>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-plain"
+                  style={{ alignSelf: 'flex-end', padding: 0 }}
+                  onClick={() => {
+                    setForgotPassword(true);
+                    setErrorMessage('');
+                  }}
+                >
+                  Forgot password?
+                </button>
+              )}
 
               {errorMessage && (
                 <p role="alert" style={{ color: '#b54747' }}>
                   {errorMessage}
+                </p>
+              )}
+
+              {successMessage && (
+                <p role="status" style={{ color: '#39734b' }}>
+                  {successMessage}
                 </p>
               )}
 
@@ -236,7 +428,13 @@ export default function AuthModal({
                 className="button button-dark auth-continue"
                 disabled={loading}
               >
-                {loading ? 'Signing in...' : 'Sign in'}
+                {loading
+                  ? mode === 'login'
+                    ? 'Signing in...'
+                    : 'Creating account...'
+                  : mode === 'login'
+                    ? 'Sign in'
+                    : 'Create account'}
                 {!loading && <ArrowRight size={16} />}
               </button>
             </form>
@@ -245,6 +443,30 @@ export default function AuthModal({
               Your account permissions are determined by UniCraft,
               not by a role you select.
             </small>
+
+            <div style={{ textAlign: 'center', marginTop: 18 }}>
+              <small>
+                {mode === 'login'
+                  ? "Don't have an account? "
+                  : 'Already have an account? '}
+              </small>
+
+              <button
+                type="button"
+                className="button button-plain"
+                style={{ padding: 0, display: 'inline' }}
+                disabled={loading}
+                onClick={() => {
+                  setMode(mode === 'login' ? 'signup' : 'login');
+                  setPassword('');
+                  setConfirmPassword('');
+                  setErrorMessage('');
+                  setSuccessMessage('');
+                }}
+              >
+                {mode === 'login' ? 'Create account' : 'Sign in'}
+              </button>
+            </div>
           </>
         )}
       </div>

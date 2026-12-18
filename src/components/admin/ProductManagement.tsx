@@ -29,6 +29,8 @@ type Product = {
   slug: string;
   description: string | null;
   price: number;
+  artist_cost: number | null;
+  profit_margin_percent: number;
   compare_at_price: number | null;
   stock_quantity: number;
   status: ProductStatus;
@@ -80,6 +82,8 @@ type ProductForm = {
   category_id: string;
   artist_id: string;
   price: string;
+  artist_cost: string;
+  profit_margin_percent: string;
   compare_at_price: string;
   stock_quantity: string;
   status: ProductStatus;
@@ -102,6 +106,8 @@ const emptyForm: ProductForm = {
   category_id: '',
   artist_id: '',
   price: '',
+  artist_cost: '',
+  profit_margin_percent: '',
   compare_at_price: '',
   stock_quantity: '0',
   status: 'draft',
@@ -189,8 +195,8 @@ export default function ProductManagement() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [showNewCategory, setShowNewCategory] = useState(false);
-const [newCategoryName, setNewCategoryName] = useState('');
-const [categorySaving, setCategorySaving] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categorySaving, setCategorySaving] = useState(false);
 
   // Images currently shown in the product form.
   const [imageItems, setImageItems] = useState<ImageDraft[]>([]);
@@ -283,7 +289,26 @@ const [categorySaving, setCategorySaving] = useState(false);
       return matchesSearch && matchesStatus;
     });
   }, [products, search, statusFilter]);
+  const artistCostValue =
+    form.artist_cost.trim() === ''
+      ? null
+      : Number(form.artist_cost);
 
+  const marginValue =
+    form.profit_margin_percent.trim() === ''
+      ? null
+      : Number(form.profit_margin_percent);
+  const calculatedSellingPrice =
+    form.artist_id &&
+      artistCostValue !== null &&
+      Number.isFinite(artistCostValue) &&
+      artistCostValue >= 0 &&
+      marginValue !== null &&
+      Number.isFinite(marginValue) &&
+      marginValue >= 0 &&
+      marginValue <= 100
+      ? artistCostValue * (1 + marginValue / 100)
+      : null;
   function revokeNewImagePreviews(items: ImageDraft[] = imageItems) {
     items.forEach((item) => {
       if (item.kind === 'new') {
@@ -308,23 +333,23 @@ const [categorySaving, setCategorySaving] = useState(false);
     setForm(emptyForm);
     setError('');
     setShowNewCategory(false);
-setNewCategoryName('');
+    setNewCategoryName('');
   }
 
   function openAddModal() {
     resetImageDraft();
-
+    setShowNewCategory(false);
+    setNewCategoryName('');
     setEditingProduct(null);
     setForm(emptyForm);
     setError('');
     setSuccess('');
     setModalOpen(true);
-    setShowNewCategory(false);
-setNewCategoryName('');
   }
-
   async function openEditModal(product: Product) {
     resetImageDraft();
+    setShowNewCategory(false);
+    setNewCategoryName('');
 
     setEditingProduct(product);
 
@@ -334,6 +359,14 @@ setNewCategoryName('');
       category_id: product.category_id || '',
       artist_id: product.artist_id || '',
       price: String(product.price),
+      artist_cost:
+        product.artist_cost === null
+          ? ''
+          : String(product.artist_cost),
+      profit_margin_percent:
+        product.profit_margin_percent == null
+          ? ''
+          : String(product.profit_margin_percent),
       compare_at_price:
         product.compare_at_price === null
           ? ''
@@ -381,68 +414,68 @@ setNewCategoryName('');
   ) {
     setForm((current) => ({ ...current, [key]: value }));
   }
-async function handleCreateCategory() {
-  const name = newCategoryName.trim();
+  async function handleCreateCategory() {
+    const name = newCategoryName.trim();
 
-  if (!name) {
-    setError('Please enter a category name.');
-    return;
-  }
-
-  const slug = createSlug(name);
-
-  if (!slug) {
-    setError('Please enter a valid category name.');
-    return;
-  }
-
-  setCategorySaving(true);
-  setError('');
-  setSuccess('');
-
-  try {
-    const { data, error: insertError } = await supabase
-      .from('product_categories')
-      .insert({
-        name,
-        slug,
-        is_active: true,
-      })
-      .select('id, name, is_active')
-      .single();
-
-    if (insertError) {
-      if (insertError.code === '23505') {
-        throw new Error(
-          'A category with this name or slug already exists. Please choose another name.'
-        );
-      }
-
-      throw insertError;
+    if (!name) {
+      setError('Please enter a category name.');
+      return;
     }
 
-    const newCategory = data as Category;
+    const slug = createSlug(name);
 
-    setCategories((current) => [...current, newCategory]);
+    if (!slug) {
+      setError('Please enter a valid category name.');
+      return;
+    }
 
-    updateForm('category_id', newCategory.id);
+    setCategorySaving(true);
+    setError('');
+    setSuccess('');
 
-    setNewCategoryName('');
-    setShowNewCategory(false);
+    try {
+      const { data, error: insertError } = await supabase
+        .from('product_categories')
+        .insert({
+          name,
+          slug,
+          is_active: true,
+        })
+        .select('id, name, is_active')
+        .single();
 
-    setSuccess(`Category "${newCategory.name}" created successfully.`);
-  } catch (err: unknown) {
-    console.error('Category creation failed:', err);
+      if (insertError) {
+        if (insertError.code === '23505') {
+          throw new Error(
+            'A category with this name or slug already exists. Please choose another name.'
+          );
+        }
 
-    setError(
-      err instanceof Error
-        ? err.message
-        : 'Could not create the category.'
-    );
-  } finally {
-    setCategorySaving(false);
+        throw insertError;
+      }
+
+      const newCategory = data as Category;
+
+      setCategories((current) => [...current, newCategory]);
+
+      updateForm('category_id', newCategory.id);
+
+      setNewCategoryName('');
+      setShowNewCategory(false);
+
+      setSuccess(`Category "${newCategory.name}" created successfully.`);
+    } catch (err: unknown) {
+      console.error('Category creation failed:', err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not create the category.'
+      );
+    } finally {
+      setCategorySaving(false);
+    }
   }
-}
   function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files || []);
 
@@ -702,7 +735,14 @@ async function handleCreateCategory() {
     setError('');
     setSuccess('');
 
-    const price = Number(form.price);
+    if (form.profit_margin_percent.trim() === '') {
+      setError('Please enter a profit margin for this product.');
+      return;
+    } const margin = Number(form.profit_margin_percent);
+    const artistCost =
+      form.artist_cost.trim() === ''
+        ? null
+        : Number(form.artist_cost);
 
     const compareAtPrice =
       form.compare_at_price.trim() === ''
@@ -716,8 +756,33 @@ async function handleCreateCategory() {
       return;
     }
 
+    if (
+      !Number.isFinite(margin) ||
+      margin < 0 ||
+      margin > 100
+    ) {
+      setError('Profit margin must be between 0% and 100%.');
+      return;
+    }
+
+    if (
+      form.artist_id &&
+      (
+        artistCost === null ||
+        !Number.isFinite(artistCost) ||
+        artistCost < 0
+      )
+    ) {
+      setError('Please enter a valid agreed artist amount.');
+      return;
+    }
+
+    const price = form.artist_id
+      ? artistCost! * (1 + margin / 100)
+      : Number(form.price);
+
     if (!Number.isFinite(price) || price < 0) {
-      setError('Please enter a valid non-negative price.');
+      setError('Please enter a valid non-negative selling price.');
       return;
     }
 
@@ -764,6 +829,8 @@ async function handleCreateCategory() {
         category_id: form.category_id || null,
         artist_id: form.artist_id || null,
         price,
+        artist_cost: form.artist_id ? artistCost : null,
+        profit_margin_percent: margin,
         compare_at_price: compareAtPrice,
         stock_quantity: stock,
         status: form.status,
@@ -816,7 +883,8 @@ async function handleCreateCategory() {
       setForm(emptyForm);
       setImageItems([]);
       setOriginalImages([]);
-
+      setShowNewCategory(false);
+      setNewCategoryName('');
       setSuccess(successMessage);
 
       await loadData();
@@ -1361,9 +1429,13 @@ async function handleCreateCategory() {
                 Product owner
                 <select
                   value={form.artist_id}
-                  onChange={(event) =>
-                    updateForm('artist_id', event.target.value)
-                  }
+                  onChange={(event) => {
+                    updateForm('artist_id', event.target.value);
+
+                    if (!event.target.value) {
+                      updateForm('artist_cost', '');
+                    }
+                  }}
                 >
                   <option value="">UniCraft-owned product</option>
 
@@ -1377,94 +1449,142 @@ async function handleCreateCategory() {
                   ))}
                 </select>
               </label>
-<div>
-  <label>
-    Category (optional)
-    <select
-      value={form.category_id}
-      onChange={(event) =>
-        updateForm('category_id', event.target.value)
-      }
-    >
-      <option value="">Uncategorized — no category</option>
+              <div>
+                <label>
+                  Category (optional)
+                  <select
+                    value={form.category_id}
+                    onChange={(event) =>
+                      updateForm('category_id', event.target.value)
+                    }
+                  >
+                    <option value="">Uncategorized — no category</option>
 
-      {categories.map((category) => (
-        <option key={category.id} value={category.id}>
-          {category.name}
-        </option>
-      ))}
-    </select>
-  </label>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-  <button
-    type="button"
-    className="button button-plain"
-    style={{ marginTop: 8 }}
-    onClick={() => {
-      setShowNewCategory((current) => !current);
-      setNewCategoryName('');
-      setError('');
-    }}
-    disabled={saving || categorySaving}
-  >
-    <Plus size={15} />
-    {showNewCategory ? 'Cancel new category' : 'Add new category'}
-  </button>
+                <button
+                  type="button"
+                  className="button button-plain"
+                  style={{ marginTop: 8 }}
+                  onClick={() => {
+                    setShowNewCategory((current) => !current);
+                    setNewCategoryName('');
+                    setError('');
+                  }}
+                  disabled={saving || categorySaving}
+                >
+                  <Plus size={15} />
+                  {showNewCategory ? 'Cancel new category' : 'Add new category'}
+                </button>
 
-  {showNewCategory && (
-    <div
-      style={{
-        marginTop: 12,
-        padding: 14,
-        border: '1px solid #e5ddd2',
-        borderRadius: 10,
-        background: '#faf8f4',
-      }}
-    >
-      <label>
-        New category name
-        <input
-          type="text"
-          value={newCategoryName}
-          onChange={(event) =>
-            setNewCategoryName(event.target.value)
-          }
-          placeholder="e.g. Handmade Jewellery"
-          maxLength={80}
-          disabled={categorySaving}
-        />
-      </label>
+                {showNewCategory && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 14,
+                      border: '1px solid #e5ddd2',
+                      borderRadius: 10,
+                      background: '#faf8f4',
+                    }}
+                  >
+                    <label>
+                      New category name
+                      <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={(event) =>
+                          setNewCategoryName(event.target.value)
+                        }
+                        placeholder="e.g. Handmade Jewellery"
+                        maxLength={80}
+                        disabled={categorySaving}
+                      />
+                    </label>
 
-      {newCategoryName.trim() && (
-        <small style={{ color: '#847a70' }}>
-          Category URL: {createSlug(newCategoryName) || 'Enter a valid name'}
-        </small>
-      )}
+                    {newCategoryName.trim() && (
+                      <small style={{ color: '#847a70' }}>
+                        Category URL: {createSlug(newCategoryName) || 'Enter a valid name'}
+                      </small>
+                    )}
 
-      <button
-        type="button"
-        className="button button-dark"
-        style={{ marginTop: 10 }}
-        onClick={() => void handleCreateCategory()}
-        disabled={categorySaving || !newCategoryName.trim()}
-      >
-        {categorySaving ? 'Creating...' : 'Create category'}
-      </button>
-    </div>
-  )}
-</div>
+                    <button
+                      type="button"
+                      className="button button-dark"
+                      style={{ marginTop: 10 }}
+                      onClick={() => void handleCreateCategory()}
+                      disabled={categorySaving || !newCategoryName.trim()}
+                    >
+                      {categorySaving ? 'Creating...' : 'Create category'}
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <div className="product-form-grid">
                 <label>
-                  Selling price (৳) *
+                  Agreed artist amount (৳)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.artist_cost}
+                    disabled={!form.artist_id}
+                    onChange={(event) =>
+                      updateForm('artist_cost', event.target.value)
+                    }
+                    placeholder={
+                      form.artist_id
+                        ? 'Enter artist amount'
+                        : 'Only for artist products'
+                    }
+                  />
+                </label>
+
+                <label>
+                  Profit margin (%)
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={form.profit_margin_percent}
+                    onChange={(event) =>
+                      updateForm('profit_margin_percent', event.target.value)
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="product-form-grid">
+                <label>
+                  Customer selling price (৳) *
                   <input
                     required
                     type="number"
                     min="0"
                     step="0.01"
-                    value={form.price}
+                    value={
+                      form.artist_id
+                        ? calculatedSellingPrice === null
+                          ? ''
+                          : calculatedSellingPrice.toFixed(2)
+                        : form.price
+                    }
+                    readOnly={Boolean(form.artist_id)}
                     onChange={(event) =>
                       updateForm('price', event.target.value)
+                    }
+                    placeholder={
+                      form.artist_id
+                        ? 'Calculated automatically'
+                        : 'Enter selling price'
                     }
                   />
                 </label>
