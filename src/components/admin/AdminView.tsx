@@ -1,13 +1,18 @@
+
+import CategoryManagement from './CategoryManagement';
 import MakerManagement from './MakerManagement';
 import OrderManagement from './OrderManagement';
+import ProductManagement from './ProductManagement';
+
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import ProductManagement from './ProductManagement';
+
 import {
   ArrowUpRight,
-  Check,
   ChevronRight,
   CircleHelp,
+  Flower2,
+  LogOut,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -15,7 +20,6 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-
 
 type ArtistApplication = {
   id: string;
@@ -38,21 +42,36 @@ type DashboardStats = {
   pendingApplications: number;
 };
 
-export default function AdminView() {
+type AdminSection =
+  | 'artists'
+  | 'products'
+  | 'orders'
+  | 'events';
+
+type AdminViewProps = {
+  onSignOut: () => void;
+};
+
+export default function AdminView({ onSignOut }: AdminViewProps) {
   const [applications, setApplications] = useState<ArtistApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(true);
+
   const [error, setError] = useState('');
   const [statsError, setStatsError] = useState('');
   const [actionError, setActionError] = useState('');
+
   const [actionLoading, setActionLoading] = useState(false);
 
- const [stats, setStats] = useState<DashboardStats>({
-  artists: 0,
-  products: 0,
-  orders: 0,
-  pendingApplications: 0,
-});
+  const [activeSection, setActiveSection] =
+    useState<AdminSection>('artists');
+
+  const [stats, setStats] = useState<DashboardStats>({
+    artists: 0,
+    products: 0,
+    orders: 0,
+    pendingApplications: 0,
+  });
 
   const [selectedApplication, setSelectedApplication] =
     useState<ArtistApplication | null>(null);
@@ -76,6 +95,7 @@ export default function AdminView() {
       setApplications((data || []) as ArtistApplication[]);
     } catch (error: unknown) {
       console.error('Could not load applications:', error);
+
       setError(
         error instanceof Error
           ? error.message
@@ -206,289 +226,410 @@ export default function AdminView() {
     }
   }
 
-  const pendingCount = applications.filter(
-    (application) => application.status === 'pending'
-  ).length;
-
   return (
-    <div className="dashboard-page">
-      <div className="container page-container">
-        <div className="dashboard-topline">
-          <div>
-            <div className="eyebrow">UNICRAFT / PLATFORM OVERVIEW</div>
-            <h1>Marketplace <em>at a glance.</em></h1>
-            <p>Manage the community, listings and customer experience.</p>
-          </div>
+    <>
+      {/* Admin header */}
+      <header className="site-header">
+        <div className="brand">
+          <span className="brand-mark">
+            <Flower2 size={25} strokeWidth={1.7} />
+          </span>
 
+          <span className="brand-name">
+            uni<span>craft</span>
+            <small>HANDMADE MARKETPLACE</small>
+          </span>
+        </div>
+
+        <nav className="main-nav">
+          <button
+            type="button"
+            className={activeSection === 'artists' ? 'active' : ''}
+            onClick={() => setActiveSection('artists')}
+          >
+            Artist Management
+          </button>
+
+          <button
+            type="button"
+            className={activeSection === 'products' ? 'active' : ''}
+            onClick={() => setActiveSection('products')}
+          >
+            Product Management
+          </button>
+
+          <button
+            type="button"
+            className={activeSection === 'orders' ? 'active' : ''}
+            onClick={() => setActiveSection('orders')}
+          >
+            Customer Orders
+          </button>
+
+          <button
+            type="button"
+            className={activeSection === 'events' ? 'active' : ''}
+            onClick={() => setActiveSection('events')}
+          >
+            Event Management
+          </button>
+        </nav>
+
+        <div className="header-actions">
           <span className="admin-mode-pill">
-            <ShieldCheck size={15} /> Admin preview
+            <ShieldCheck size={15} /> Admin
           </span>
+
+          <button
+            type="button"
+            className="button button-plain"
+            onClick={onSignOut}
+          >
+            <LogOut size={16} /> Sign out
+          </button>
         </div>
+      </header>
 
-        <div className="demo-notice">
-          <CircleHelp size={16} />
-          <span>
-            <b>Live admin dashboard</b> — Statistics and artist applications
-            are loaded from Supabase.
-          </span>
-        </div>
-
-        <div className="dashboard-stats">
-          <div>
-            <span className="stat-icon"><Users size={19} /></span>
-            <small>Registered creators</small>
-            <b>{statsLoading ? '...' : stats.artists}</b>
-            <em>From Supabase</em>
-          </div>
-
-          <div>
-            <span className="stat-icon"><Package size={19} /></span>
-            <small>Product listings</small>
-            <b>{statsLoading ? '...' : stats.products}</b>
-            <em>From Supabase</em>
-          </div>
-
-          <div>
-            <span className="stat-icon"><ShoppingBag size={19} /></span>
-            <small>Total orders</small>
-            <b>{statsLoading ? '...' : stats.orders}</b>
-            <em>From Supabase</em>
-          </div>
-
-          <div>
-            <span className="stat-icon"><Wallet size={19} /></span>
-            <small>Pending applications</small>
-            <b>{statsLoading ? '...' : stats.pendingApplications}</b>
-            <em>From Supabase</em>
-          </div>
-        </div>
-
-        {statsError && (
-          <p role="alert" style={{ color: '#b42318' }}>
-            Could not load dashboard statistics: {statsError}
-          </p>
-        )}
-
-        <section className="dashboard-panel" style={{ marginBottom: 24 }}>
-          <div className="panel-heading">
+      <div className="dashboard-page">
+        <div className="container page-container">
+          {/* Dashboard heading */}
+          <div className="dashboard-topline">
             <div>
-              <h2>Artist applications</h2>
-              <p>Review people who want to collaborate with UniCraft.</p>
+              <div className="eyebrow">
+                UNICRAFT / PLATFORM OVERVIEW
+              </div>
+
+              <h1>
+                Marketplace <em>at a glance.</em>
+              </h1>
+
+              <p>
+                Manage the community, listings and customer experience.
+              </p>
             </div>
 
-            <button
-              className="button button-plain"
-              onClick={refreshDashboard}
-              disabled={loading || statsLoading}
-            >
-              {loading || statsLoading ? 'Loading...' : 'Refresh'}
-            </button>
+            <span className="admin-mode-pill">
+              <ShieldCheck size={15} /> Admin preview
+            </span>
           </div>
 
-          {loading && <p>Loading applications...</p>}
+          {/* Dashboard notice */}
+          <div className="demo-notice">
+            <CircleHelp size={16} />
 
-          {error && (
-            <p style={{ color: '#b42318' }}>
-              Could not load applications: {error}
-            </p>
-          )}
+            <span>
+              <b>Live admin dashboard</b> — Statistics and artist
+              applications are loaded from Supabase.
+            </span>
+          </div>
 
-          {!loading && !error && applications.length === 0 && (
-            <p>No artist applications have been submitted yet.</p>
-          )}
-
-          {!loading && !error && applications.map((application) => (
-            <div
-              className="moderation-row"
-              key={application.id}
-              style={{ cursor: 'pointer' }}
-              onClick={() => {
-                setSelectedApplication(application);
-                setActionError('');
-              }}
-            >
-              <div className="moderation-thumb">
-                <Users size={17} />
-              </div>
-
-              <div style={{ flex: 1 }}>
-                <b>{application.full_name}</b>
-                <small>
-                  {application.specialty || 'Specialty not provided'}
-                  {' · '}
-                  {application.email}
-                </small>
-              </div>
-
-              <span className="pending-count">
-                {application.status}
+          {/* Dashboard statistics */}
+          <div className="dashboard-stats">
+            <div>
+              <span className="stat-icon">
+                <Users size={19} />
               </span>
 
-              <ChevronRight size={17} />
-            </div>
-          ))}
-        </section>
-
-    {/* Maker management */}
-<MakerManagement />
-
-{/* Centralized product management */}
-<ProductManagement />
-<OrderManagement />
-        <div className="dashboard-grid admin-grid">
-          <section className="dashboard-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Platform checklist</h2>
-                <p>Operational areas to keep an eye on.</p>
-              </div>
+              <small>Registered creators</small>
+              <b>{statsLoading ? '...' : stats.artists}</b>
+              <em>From Supabase</em>
             </div>
 
-            {[
-              ['Artist applications', `${pendingCount} pending applications`],
-              ['Customer support', 'Support management coming next'],
-              ['Delivery monitoring', 'Order management coming next'],
-              ['Offline events', 'Event management coming next'],
-            ].map((item) => (
-              <div className="checklist-row" key={item[0]}>
-                <span className="checklist-check">
-                  <Check size={13} />
-                </span>
+            <div>
+              <span className="stat-icon">
+                <Package size={19} />
+              </span>
 
-                <div>
-                  <b>{item[0]}</b>
-                  <small>{item[1]}</small>
+              <small>Product listings</small>
+              <b>{statsLoading ? '...' : stats.products}</b>
+              <em>From Supabase</em>
+            </div>
+
+            <div>
+              <span className="stat-icon">
+                <ShoppingBag size={19} />
+              </span>
+
+              <small>Total orders</small>
+              <b>{statsLoading ? '...' : stats.orders}</b>
+              <em>From Supabase</em>
+            </div>
+
+            <div>
+              <span className="stat-icon">
+                <Wallet size={19} />
+              </span>
+
+              <small>Pending applications</small>
+              <b>
+                {statsLoading ? '...' : stats.pendingApplications}
+              </b>
+              <em>From Supabase</em>
+            </div>
+          </div>
+
+          {/* Statistics error */}
+          {statsError && (
+            <p role="alert" style={{ color: '#b42318' }}>
+              Could not load dashboard statistics: {statsError}
+            </p>
+          )}
+
+          {/* ARTIST MANAGEMENT */}
+          {activeSection === 'artists' && (
+            <div className="admin-section">
+              <section
+                className="dashboard-panel"
+                style={{ marginBottom: 24 }}
+              >
+                <div className="panel-heading">
+                  <div>
+                    <h2>Artist applications</h2>
+                    <p>
+                      Review people who want to collaborate with UniCraft.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="button button-plain"
+                    onClick={refreshDashboard}
+                    disabled={loading || statsLoading}
+                  >
+                    {loading || statsLoading ? 'Loading...' : 'Refresh'}
+                  </button>
                 </div>
 
-                <ChevronRight size={16} />
-              </div>
-            ))}
-          </section>
-        </div>
-      </div>
+                {loading && <p>Loading applications...</p>}
 
-      {selectedApplication && (
-        <div
-          className="modal-backdrop"
-          onClick={() => {
-            if (!actionLoading) {
-              setSelectedApplication(null);
-              setActionError('');
-            }
-          }}
-        >
+                {error && (
+                  <p style={{ color: '#b42318' }}>
+                    Could not load applications: {error}
+                  </p>
+                )}
+
+                {!loading && !error && applications.length === 0 && (
+                  <p>No artist applications have been submitted yet.</p>
+                )}
+
+                {!loading &&
+                  !error &&
+                  applications.map((application) => (
+                    <div
+                      className="moderation-row"
+                      key={application.id}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => {
+                        setSelectedApplication(application);
+                        setActionError('');
+                      }}
+                    >
+                      <div className="moderation-thumb">
+                        <Users size={17} />
+                      </div>
+
+                      <div style={{ flex: 1 }}>
+                        <b>{application.full_name}</b>
+
+                        <small>
+                          {application.specialty ||
+                            'Specialty not provided'}
+                          {' · '}
+                          {application.email}
+                        </small>
+                      </div>
+
+                      <span className="pending-count">
+                        {application.status}
+                      </span>
+
+                      <ChevronRight size={17} />
+                    </div>
+                  ))}
+              </section>
+
+              {/* Approved artist / maker management */}
+              <MakerManagement />
+            </div>
+          )}
+
+          {/* PRODUCT MANAGEMENT */}
+          {activeSection === 'products' && (
+            <div className="admin-section">
+              <ProductManagement />
+              <CategoryManagement />
+            </div>
+          )}
+
+          {/* CUSTOMER ORDERS */}
+          {activeSection === 'orders' && (
+            <div className="admin-section">
+              <OrderManagement />
+            </div>
+          )}
+
+          {/* EVENT MANAGEMENT */}
+          {activeSection === 'events' && (
+            <div className="admin-section">
+              <section className="dashboard-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Event Management</h2>
+                    <p>
+                      Create and manage UniCraft events.
+                    </p>
+                  </div>
+                </div>
+
+                <p>
+                  Event management functionality will be added here.
+                </p>
+              </section>
+            </div>
+          )}
+        </div>
+
+        {/* ARTIST APPLICATION DETAILS MODAL */}
+        {selectedApplication && (
           <div
-            className="modal"
-            onClick={(event) => event.stopPropagation()}
+            className="modal-backdrop"
+            onClick={() => {
+              if (!actionLoading) {
+                setSelectedApplication(null);
+                setActionError('');
+              }
+            }}
           >
-            <div className="panel-heading">
-              <div>
-                <div className="eyebrow">ARTIST APPLICATION</div>
-                <h2>{selectedApplication.full_name}</h2>
+            <div
+              className="modal"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="panel-heading">
+                <div>
+                  <div className="eyebrow">
+                    ARTIST APPLICATION
+                  </div>
+
+                  <h2>{selectedApplication.full_name}</h2>
+                </div>
+
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => {
+                    setSelectedApplication(null);
+                    setActionError('');
+                  }}
+                  disabled={actionLoading}
+                  aria-label="Close"
+                >
+                  <X size={20} />
+                </button>
               </div>
+
+              <p>
+                <b>Email:</b> {selectedApplication.email}
+              </p>
+
+              <p>
+                <b>Phone:</b>{' '}
+                {selectedApplication.phone || 'Not provided'}
+              </p>
+
+              <p>
+                <b>Specialty:</b>{' '}
+                {selectedApplication.specialty || 'Not provided'}
+              </p>
+
+              <p>
+                <b>About the artist:</b>{' '}
+                {selectedApplication.bio || 'Not provided'}
+              </p>
+
+              <p>
+                <b>Portfolio:</b>{' '}
+                {selectedApplication.portfolio_url ? (
+                  <a
+                    href={selectedApplication.portfolio_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View portfolio <ArrowUpRight size={14} />
+                  </a>
+                ) : (
+                  'Not provided'
+                )}
+              </p>
+
+              <p>
+                <b>Status:</b> {selectedApplication.status}
+              </p>
+
+              <p>
+                <b>Submitted:</b>{' '}
+                {new Date(
+                  selectedApplication.submitted_at
+                ).toLocaleString()}
+              </p>
+
+              {actionError && (
+                <p
+                  role="alert"
+                  style={{
+                    color: '#b42318',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {actionError}
+                </p>
+              )}
+
+              {selectedApplication.status === 'pending' ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    marginTop: 20,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="button button-dark"
+                    onClick={() => handleReview('approve')}
+                    disabled={actionLoading}
+                  >
+                    {actionLoading
+                      ? 'Processing...'
+                      : 'Approve application'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="button button-plain"
+                    onClick={() => handleReview('reject')}
+                    disabled={actionLoading}
+                  >
+                    {actionLoading ? 'Processing...' : 'Reject'}
+                  </button>
+                </div>
+              ) : (
+                <p>This application has already been reviewed.</p>
+              )}
 
               <button
-                className="icon-button"
-                onClick={() => {
-                  setSelectedApplication(null);
-                  setActionError('');
-                }}
+                type="button"
+                className="button button-plain"
+                style={{ marginTop: 12 }}
+                onClick={() => setSelectedApplication(null)}
                 disabled={actionLoading}
-                aria-label="Close"
               >
-                <X size={20} />
+                Close
               </button>
             </div>
-
-            <p><b>Email:</b> {selectedApplication.email}</p>
-
-            <p>
-              <b>Phone:</b>{' '}
-              {selectedApplication.phone || 'Not provided'}
-            </p>
-
-            <p>
-              <b>Specialty:</b>{' '}
-              {selectedApplication.specialty || 'Not provided'}
-            </p>
-
-            <p>
-              <b>About the artist:</b>{' '}
-              {selectedApplication.bio || 'Not provided'}
-            </p>
-
-            <p>
-              <b>Portfolio:</b>{' '}
-              {selectedApplication.portfolio_url ? (
-                <a
-                  href={selectedApplication.portfolio_url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View portfolio <ArrowUpRight size={14} />
-                </a>
-              ) : 'Not provided'}
-            </p>
-
-            <p><b>Status:</b> {selectedApplication.status}</p>
-
-            <p>
-              <b>Submitted:</b>{' '}
-              {new Date(selectedApplication.submitted_at).toLocaleString()}
-            </p>
-
-            {actionError && (
-              <p
-                role="alert"
-                style={{
-                  color: '#b42318',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {actionError}
-              </p>
-            )}
-
-            {selectedApplication.status === 'pending' ? (
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 12,
-                  flexWrap: 'wrap',
-                  marginTop: 20,
-                }}
-              >
-                <button
-                  className="button button-dark"
-                  onClick={() => handleReview('approve')}
-                  disabled={actionLoading}
-                >
-                  {actionLoading ? 'Processing...' : 'Approve application'}
-                </button>
-
-                <button
-                  className="button button-plain"
-                  onClick={() => handleReview('reject')}
-                  disabled={actionLoading}
-                >
-                  {actionLoading ? 'Processing...' : 'Reject'}
-                </button>
-              </div>
-            ) : (
-              <p>This application has already been reviewed.</p>
-            )}
-
-            <button
-              className="button button-plain"
-              style={{ marginTop: 12 }}
-              onClick={() => setSelectedApplication(null)}
-              disabled={actionLoading}
-            >
-              Close
-            </button>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }

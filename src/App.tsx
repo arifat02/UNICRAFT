@@ -64,14 +64,11 @@ type View =
   | 'apply';
 
 
-const categories = [
-  { name: 'All', image: 'https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=500&q=85' },
-  { name: 'Home Decor', image: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=500&q=85' },
-  { name: 'Candles', image: 'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=500&q=85' },
-  { name: 'Pottery', image: 'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=500&q=85' },
-  { name: 'Textiles', image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=500&q=85' },
-  { name: 'Accessories', image: 'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=500&q=85' },
-];
+type Category = {
+  id: string;
+  name: string;
+  image_url: string | null;
+};
 
 const money = (amount: number) => `৳${amount.toLocaleString('en-BD')}`;
 
@@ -89,6 +86,8 @@ function App() {
 
   const [view, setView] = useState<View>('home');
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [creators, setCreators] = useState<Creator[]>([]);
   const [creatorsLoading, setCreatorsLoading] = useState(true);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -106,11 +105,13 @@ function App() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
 
+  // Filter products using the selected category and search query.
   const filteredProducts = useMemo(() => {
     let list = products.filter(
-      (p) =>
-        (selectedCategory === 'All' || p.category === selectedCategory) &&
-        `${p.name} ${p.creator} ${p.category}`
+      (product) =>
+        (selectedCategory === 'All' ||
+          product.category === selectedCategory) &&
+        `${product.name} ${product.creator} ${product.category}`
           .toLowerCase()
           .includes(search.toLowerCase())
     );
@@ -130,22 +131,32 @@ function App() {
     return list;
   }, [products, selectedCategory, search, sort]);
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartCount = cart.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
 
   const subtotal = cart.reduce(
     (sum, item) =>
       sum +
-      (products.find((p) => p.id === item.productId)?.price || 0) *
-        item.quantity,
+      (products.find(
+        (product) => String(product.id) === String(item.productId)
+      )?.price || 0) *
+      item.quantity,
     0
   );
 
   const cartProducts = cart
     .map((line) => ({
       ...line,
-      product: products.find((p) => p.id === line.productId),
+      product: products.find(
+        (product) => String(product.id) === String(line.productId)
+      ),
     }))
-    .filter((line) => line.product);
+    .filter(
+      (line): line is CartLine & { product: Product } =>
+        Boolean(line.product)
+    );
 
   // Restore saved cart and favorites.
   useEffect(() => {
@@ -251,6 +262,45 @@ function App() {
     };
   }, []);
 
+  // Load active product categories from Supabase.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCategories() {
+      setCategoriesLoading(true);
+
+      try {
+        const { data, error } = await supabase
+          .from('product_categories')
+          .select('id, name, image_url')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true });
+
+        if (error) throw error;
+
+        if (!cancelled) {
+          setCategories(data || []);
+        }
+      } catch (error) {
+        console.error('Could not load categories:', error);
+
+        if (!cancelled) {
+          setCategories([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setCategoriesLoading(false);
+        }
+      }
+    }
+
+    void loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Save cart whenever it changes.
   useEffect(() => {
     localStorage.setItem('unicraft-cart', JSON.stringify(cart));
@@ -296,17 +346,27 @@ function App() {
         }
 
         const [
-          { data: categoryRows },
-          { data: artistRows },
-          { data: imageRows },
+          { data: categoryRows, error: categoryError },
+          { data: artistRows, error: artistError },
+          { data: imageRows, error: imageError },
         ] = await Promise.all([
-          supabase.from('product_categories').select('id, name'),
-          supabase.from('artist_profiles').select('user_id, display_name'),
+          supabase
+            .from('product_categories')
+            .select('id, name'),
+
+          supabase
+            .from('artist_profiles')
+            .select('user_id, display_name'),
+
           supabase
             .from('product_images')
             .select('product_id, image_url, sort_order')
             .order('sort_order', { ascending: true }),
         ]);
+
+        if (categoryError) throw categoryError;
+        if (artistError) throw artistError;
+        if (imageError) throw imageError;
 
         if (cancelled) return;
 
@@ -331,8 +391,8 @@ function App() {
             const imageUrl = photo.image_url.startsWith('http')
               ? photo.image_url
               : supabase.storage
-                  .from('product-images')
-                  .getPublicUrl(photo.image_url).data.publicUrl;
+                .from('product-images')
+                .getPublicUrl(photo.image_url).data.publicUrl;
 
             imageMap.set(photo.product_id, imageUrl);
           }
@@ -385,6 +445,7 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // General navigation resets shop filters.
   const navigate = (next: View) => {
     setView(next);
     setMobileMenu(false);
@@ -393,8 +454,19 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Navigate to Shop while preserving the selected category.
+  const openCategory = (categoryName: string) => {
+    setView('shop');
+    setSelectedCategory(categoryName);
+    setSearch('');
+    setMobileMenu(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const addToCart = (id: number | string) => {
-    const product = products.find((item) => String(item.id) === String(id));
+    const product = products.find(
+      (item) => String(item.id) === String(id)
+    );
 
     if (!product || product.stock <= 0) {
       setToast('This product is currently out of stock.');
@@ -417,10 +489,10 @@ function App() {
 
       return existing
         ? current.map((item) =>
-            String(item.productId) === String(id)
-              ? { ...item, quantity: item.quantity + 1 }
-              : item
-          )
+          String(item.productId) === String(id)
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        )
         : [...current, { productId: id, quantity: 1 }];
     });
 
@@ -453,7 +525,7 @@ function App() {
   };
 
   // Guest checkout is allowed. Signed-in customers can also place orders.
-  // Artist and admin accounts are not allowed to place customer orders.
+  // Artist and admin accounts cannot place customer orders.
   const placeCustomerOrder = async (
     details: CheckoutDetails
   ): Promise<string> => {
@@ -499,7 +571,7 @@ function App() {
     // Clear the cart only after Supabase confirms the order.
     setCart([]);
 
-    // Update the displayed stock immediately.
+    // Update displayed stock immediately.
     setProducts((currentProducts) =>
       currentProducts.map((product) => {
         const cartItem = cart.find(
@@ -508,12 +580,12 @@ function App() {
 
         return cartItem
           ? {
-              ...product,
-              stock: Math.max(
-                0,
-                product.stock - cartItem.quantity
-              ),
-            }
+            ...product,
+            stock: Math.max(
+              0,
+              product.stock - cartItem.quantity
+            ),
+          }
           : product;
       })
     );
@@ -524,7 +596,7 @@ function App() {
   const toggleFavorite = (id: number | string) => {
     setFavorites((current) =>
       current.includes(id)
-        ? current.filter((f) => f !== id)
+        ? current.filter((favorite) => favorite !== id)
         : [...current, id]
     );
   };
@@ -540,6 +612,32 @@ function App() {
     }
   };
 
+  // Admins get a separate dashboard layout.
+  // They never see the public storefront.
+if (user && role === 'admin') {
+  return (
+    <div className="app-shell">
+      <AdminView
+        onSignOut={async () => {
+          try {
+            await signOut();
+            setView('home');
+            setToast('You have signed out.');
+          } catch {
+            setToast('Could not sign out. Please try again.');
+          }
+        }}
+      />
+
+      {toast && (
+        <div className="toast">
+          <Check size={16} />
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
   return (
     <div className="app-shell">
       <div className="announcement">
@@ -579,18 +677,21 @@ function App() {
           >
             Shop
           </button>
+
           <button
             className={view === 'creators' ? 'active' : ''}
             onClick={() => navigate('creators')}
           >
             Meet the makers
           </button>
+
           <button
             className={view === 'story' ? 'active' : ''}
             onClick={() => navigate('story')}
           >
             Our story
           </button>
+
           <button
             className={view === 'events' ? 'active' : ''}
             onClick={() => navigate('events')}
@@ -604,8 +705,8 @@ function App() {
             <Search size={17} />
             <input
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
+              onChange={(event) => {
+                setSearch(event.target.value);
                 if (view !== 'shop') setView('shop');
               }}
               placeholder="Search handmade..."
@@ -633,6 +734,7 @@ function App() {
                     <div className="account-menu-title">
                       Welcome to UniCraft
                     </div>
+
                     <button
                       onClick={() => {
                         setAuthOpen(true);
@@ -717,17 +819,16 @@ function App() {
         {view === 'home' && (
           <HomeView
             onNavigate={navigate}
-            onCategory={(cat) => {
-              setSelectedCategory(cat);
-              navigate('shop');
-            }}
+            onCategory={openCategory}
             onProduct={setSelectedProduct}
             onCreator={openCreator}
             onAdd={addToCart}
             products={products}
             productsLoading={productsLoading}
-                        creators={creators}
+            creators={creators}
             creatorsLoading={creatorsLoading}
+            categories={categories}
+            categoriesLoading={categoriesLoading}
           />
         )}
 
@@ -745,22 +846,26 @@ function App() {
             onAdd={addToCart}
             favorites={favorites}
             onFavorite={toggleFavorite}
+            categories={categories}
+            categoriesLoading={categoriesLoading}
           />
         )}
-{view === 'creators' && (
-  <CreatorsView
-    onCreator={openCreator}
-    onApply={() => navigate('apply')}
-    creators={creators}
-    creatorsLoading={creatorsLoading}
-  />
-)}
+
+        {view === 'creators' && (
+          <CreatorsView
+            onCreator={openCreator}
+            onApply={() => navigate('apply')}
+            creators={creators}
+            creatorsLoading={creatorsLoading}
+          />
+        )}
 
         {view === 'creator' && selectedCreator && (
           <CreatorView
             creator={selectedCreator}
             products={products.filter(
-              (p) => String(p.creatorId) === String(selectedCreator.id)
+              (product) =>
+                String(product.creatorId) === String(selectedCreator.id)
             )}
             onProduct={setSelectedProduct}
             onAdd={addToCart}
@@ -786,6 +891,7 @@ function App() {
                   Please sign in with your customer account to apply
                   for an artist collaboration.
                 </p>
+
                 {!user && (
                   <button
                     className="button button-dark"
@@ -794,6 +900,7 @@ function App() {
                     Sign in
                   </button>
                 )}
+
                 {user && role !== 'customer' && (
                   <button
                     className="button button-dark"
@@ -822,6 +929,7 @@ function App() {
                 <p>
                   This dashboard is only available to approved UniCraft artists.
                 </p>
+
                 <button
                   className="button button-dark"
                   onClick={() => navigate('home')}
@@ -839,13 +947,14 @@ function App() {
               <p>Verifying your account...</p>
             </div>
           ) : user && role === 'admin' ? (
-            <AdminView />
+  <AdminView onSignOut={signOut} />
           ) : (
             <div className="container page-container">
               <div className="empty-state">
                 <ShieldCheck size={30} />
                 <h3>Admin access required</h3>
                 <p>This area is only available to UniCraft administrators.</p>
+
                 <button
                   className="button button-dark"
                   onClick={() => navigate('home')}
@@ -858,7 +967,10 @@ function App() {
         )}
       </main>
 
-      <Footer onNavigate={navigate} onSell={() => navigate('apply')} />
+      <Footer
+        onNavigate={navigate}
+        onSell={() => navigate('apply')}
+      />
 
       {cartOpen && (
         <CartDrawer
@@ -883,7 +995,8 @@ function App() {
         <ProductModal
           product={selectedProduct}
           creator={creators.find(
-            (c) => String(c.id) === String(selectedProduct.creatorId)
+            (creator) =>
+              String(creator.id) === String(selectedProduct.creatorId)
           )}
           onClose={() => setSelectedProduct(null)}
           onAdd={() => addToCart(selectedProduct.id)}
@@ -975,6 +1088,8 @@ function HomeView({
   productsLoading,
   creators,
   creatorsLoading,
+  categories,
+  categoriesLoading,
 }: {
   onNavigate: (v: View) => void;
   onCategory: (s: string) => void;
@@ -985,6 +1100,8 @@ function HomeView({
   productsLoading: boolean;
   creators: Creator[];
   creatorsLoading: boolean;
+  categories: Category[];
+  categoriesLoading: boolean;
 }) {
   return (
     <>
@@ -1102,20 +1219,30 @@ function HomeView({
           onLink={() => onNavigate('shop')}
         />
         <div className="category-grid">
-          {categories.slice(1).map((cat) => (
-            <button
-              className="category-card"
-              key={cat.name}
-              onClick={() => onCategory(cat.name)}
-            >
-              <div className="category-image">
-                <img src={cat.image} alt={cat.name} />
-                <span><ArrowUpRight size={17} /></span>
-              </div>
-              <b>{cat.name}</b>
-              <small>Explore collection</small>
-            </button>
-          ))}
+          {categoriesLoading ? (
+            <p>Loading categories...</p>
+          ) : categories.length > 0 ? (
+            categories.map((cat) => (
+              <button
+                className="category-card"
+                key={cat.id}
+                onClick={() => onCategory(cat.name)}
+              >
+                <div className="category-image">
+                <img
+  src={cat.image_url || '/images/category-placeholder.jpg'}
+  alt={cat.name}
+  loading="lazy"
+/>
+                  <span><ArrowUpRight size={17} /></span>
+                </div>
+                <b>{cat.name}</b>
+                <small>Explore collection</small>
+              </button>
+            ))
+          ) : (
+            <p>No categories are available yet.</p>
+          )}
         </div>
       </section>
 
@@ -1332,6 +1459,8 @@ function ShopView({
   onAdd,
   favorites,
   onFavorite,
+  categories,
+  categoriesLoading,
 }: {
   products: Product[];
   productsLoading: boolean;
@@ -1345,6 +1474,8 @@ function ShopView({
   onAdd: (id: number | string) => void;
   favorites: (number | string)[];
   onFavorite: (id: number | string) => void;
+  categories: Category[];
+  categoriesLoading: boolean;
 }) {
   return (
     <div className="container page-container">
@@ -1391,31 +1522,36 @@ function ShopView({
       </div>
 
       <div className="filter-row">
-        {[
-          'All',
-          'Home Decor',
-          'Candles',
-          'Wall Art',
-          'Pottery',
-          'Stationery',
-          'Textiles',
-          'Accessories',
-        ].map((cat) => (
-          <button
-            key={cat}
-            className={selectedCategory === cat ? 'selected' : ''}
-            onClick={() => setCategory(cat)}
-          >
-            {cat}
-          </button>
-        ))}
+        <button
+          className={selectedCategory === 'All' ? 'selected' : ''}
+          onClick={() => setCategory('All')}
+        >
+          All
+        </button>
+
+        {categoriesLoading ? (
+          <span>Loading categories...</span>
+        ) : (
+          categories.map((category) => (
+            <button
+              key={category.id}
+              className={
+                selectedCategory === category.name ? 'selected' : ''
+              }
+              onClick={() => setCategory(category.name)}
+            >
+              {category.name}
+            </button>
+          ))
+        )}
       </div>
 
-      {productsLoading ? (
+
+            {productsLoading ? (
         <div className="empty-state">
           <p>Loading handmade pieces...</p>
         </div>
-      ) : products.length ? (
+      ) : products.length > 0 ? (
         <div className="product-grid shop-product-grid">
           {products.map((p) => (
             <ProductCard

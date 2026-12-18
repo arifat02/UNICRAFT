@@ -188,6 +188,9 @@ export default function ProductManagement() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+const [newCategoryName, setNewCategoryName] = useState('');
+const [categorySaving, setCategorySaving] = useState(false);
 
   // Images currently shown in the product form.
   const [imageItems, setImageItems] = useState<ImageDraft[]>([]);
@@ -304,6 +307,8 @@ export default function ProductManagement() {
     setEditingProduct(null);
     setForm(emptyForm);
     setError('');
+    setShowNewCategory(false);
+setNewCategoryName('');
   }
 
   function openAddModal() {
@@ -314,6 +319,8 @@ export default function ProductManagement() {
     setError('');
     setSuccess('');
     setModalOpen(true);
+    setShowNewCategory(false);
+setNewCategoryName('');
   }
 
   async function openEditModal(product: Product) {
@@ -374,7 +381,68 @@ export default function ProductManagement() {
   ) {
     setForm((current) => ({ ...current, [key]: value }));
   }
+async function handleCreateCategory() {
+  const name = newCategoryName.trim();
 
+  if (!name) {
+    setError('Please enter a category name.');
+    return;
+  }
+
+  const slug = createSlug(name);
+
+  if (!slug) {
+    setError('Please enter a valid category name.');
+    return;
+  }
+
+  setCategorySaving(true);
+  setError('');
+  setSuccess('');
+
+  try {
+    const { data, error: insertError } = await supabase
+      .from('product_categories')
+      .insert({
+        name,
+        slug,
+        is_active: true,
+      })
+      .select('id, name, is_active')
+      .single();
+
+    if (insertError) {
+      if (insertError.code === '23505') {
+        throw new Error(
+          'A category with this name or slug already exists. Please choose another name.'
+        );
+      }
+
+      throw insertError;
+    }
+
+    const newCategory = data as Category;
+
+    setCategories((current) => [...current, newCategory]);
+
+    updateForm('category_id', newCategory.id);
+
+    setNewCategoryName('');
+    setShowNewCategory(false);
+
+    setSuccess(`Category "${newCategory.name}" created successfully.`);
+  } catch (err: unknown) {
+    console.error('Category creation failed:', err);
+
+    setError(
+      err instanceof Error
+        ? err.message
+        : 'Could not create the category.'
+    );
+  } finally {
+    setCategorySaving(false);
+  }
+}
   function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files || []);
 
@@ -1309,24 +1377,82 @@ export default function ProductManagement() {
                   ))}
                 </select>
               </label>
+<div>
+  <label>
+    Category (optional)
+    <select
+      value={form.category_id}
+      onChange={(event) =>
+        updateForm('category_id', event.target.value)
+      }
+    >
+      <option value="">Uncategorized — no category</option>
 
-              <label>
-                Category
-                <select
-                  value={form.category_id}
-                  onChange={(event) =>
-                    updateForm('category_id', event.target.value)
-                  }
-                >
-                  <option value="">Choose a category</option>
+      {categories.map((category) => (
+        <option key={category.id} value={category.id}>
+          {category.name}
+        </option>
+      ))}
+    </select>
+  </label>
 
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+  <button
+    type="button"
+    className="button button-plain"
+    style={{ marginTop: 8 }}
+    onClick={() => {
+      setShowNewCategory((current) => !current);
+      setNewCategoryName('');
+      setError('');
+    }}
+    disabled={saving || categorySaving}
+  >
+    <Plus size={15} />
+    {showNewCategory ? 'Cancel new category' : 'Add new category'}
+  </button>
+
+  {showNewCategory && (
+    <div
+      style={{
+        marginTop: 12,
+        padding: 14,
+        border: '1px solid #e5ddd2',
+        borderRadius: 10,
+        background: '#faf8f4',
+      }}
+    >
+      <label>
+        New category name
+        <input
+          type="text"
+          value={newCategoryName}
+          onChange={(event) =>
+            setNewCategoryName(event.target.value)
+          }
+          placeholder="e.g. Handmade Jewellery"
+          maxLength={80}
+          disabled={categorySaving}
+        />
+      </label>
+
+      {newCategoryName.trim() && (
+        <small style={{ color: '#847a70' }}>
+          Category URL: {createSlug(newCategoryName) || 'Enter a valid name'}
+        </small>
+      )}
+
+      <button
+        type="button"
+        className="button button-dark"
+        style={{ marginTop: 10 }}
+        onClick={() => void handleCreateCategory()}
+        disabled={categorySaving || !newCategoryName.trim()}
+      >
+        {categorySaving ? 'Creating...' : 'Create category'}
+      </button>
+    </div>
+  )}
+</div>
 
               <div className="product-form-grid">
                 <label>
